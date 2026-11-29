@@ -1369,6 +1369,98 @@ private fun KeyboardSchemeAndLayoutPane(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
 
+                // 9键 / 26键 中英切换键同位对齐
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val isLeftAligned = settings.languageKeyAlignment == com.typefree.ime.ime.LanguageKeyAlignment.LEFT_ALIGNED
+                    Text(
+                        text = tr(
+                            "9键 / 26键「中/英」切换键同位对齐",
+                            "9-Key & 26-Key Language Key Alignment",
+                            "9鍵 / 26鍵「中/英」切換鍵同位對齊"
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = tr(
+                            "统一 9 键拼音与 26 键打字面板的中/英键物理位置，跨键盘切换不再一左一右分裂",
+                            "Keep the Chinese/English toggle key in the exact same bottom-row slot across 9-key and 26-key layouts",
+                            "統一 9 鍵拼音與 26 鍵打字面板的中/英鍵物理位置，跨鍵盤切換不再一左一右分裂"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            com.typefree.ime.ime.LanguageKeyAlignment.LEFT_ALIGNED to tr(
+                                "左二格同位 · 默认（紧邻 123 右侧）",
+                                "Slot 2 Left · Default (Next to 123)",
+                                "左二格同位 · 預設（緊鄰 123 右側）"
+                            ),
+                            com.typefree.ime.ime.LanguageKeyAlignment.RIGHT_ALIGNED to tr(
+                                "右侧同位（紧邻发送键左侧）",
+                                "Right Side (Next to Enter)",
+                                "右側同位（緊鄰傳送鍵左側）"
+                            )
+                        ).forEach { (align, label) ->
+                            val selected = settings.languageKeyAlignment == align
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    repository.updateSettings { it.copy(languageKeyAlignment = align) }
+                                },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            )
+                        }
+                    }
+                    if (!isLeftAligned && settings.codetableFiveKeyBottomRow) {
+                        Text(
+                            text = tr(
+                                "提示：当前已开启“四码 5 键底排”，26 键中文态隐藏独立中/英键，可通过上滑空格切换",
+                                "Note: 5-Key Bottom Row is active, so standalone language key is hidden on 26-key",
+                                "提示：目前已開啟「四碼 5 鍵底排」，26 鍵中文態隱藏獨立中/英鍵"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
+
+                PreferenceSwitchRow(
+                    title = tr(
+                        "数字 / 电话 / 金额框自动弹出九宫格数字盘",
+                        "Auto-Open 9-Grid Number Pad on Numeric Fields",
+                        "數字 / 電話 / 金額框自動彈出九宮格數字盤"
+                    ),
+                    subtitle = tr(
+                        "点击手机号、金额或日期框时自动展开大键帽 3×4 九宫格数字盘（密码框自动跳过）；普通文本框点 123 后也可点左二格「九宫」切换并记住偏好",
+                        "Automatically open the large 3×4 number pad for phone, amount, and date inputs (skips password fields); in text fields, tap 123 then Slot 2 '9-Pad' to switch and remember your preference",
+                        "點擊手機號、金額或日期框時自動展開大鍵帽 3×4 九宮格數字盤（密碼框自動跳過）；一般文字框點 123 後也可點左二格「九宮」切換並記住偏好"
+                    ),
+                    checked = settings.autoPopNineGridOnNumericField,
+                    onCheckedChange = { enabled ->
+                        repository.updateSettings { it.copy(autoPopNineGridOnNumericField = enabled) }
+                    }
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
+
                 PreferenceSwitchRow(
                     title = tr("上滑回退键清空输入框", "Swipe Up on Backspace to Clear All", "上滑退格鍵清空輸入框"),
                     subtitle = tr(

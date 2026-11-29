@@ -702,6 +702,9 @@ data class AppSettings(
     val candidateFontScale: CandidateFontScale = CandidateFontScale.STANDARD,
     val oneHandedMode: OneHandedMode = OneHandedMode.OFF,
     val t9LeftHandedMirror: Boolean = false,
+    val languageKeyAlignment: com.typefree.ime.ime.LanguageKeyAlignment = com.typefree.ime.ime.LanguageKeyAlignment.LEFT_ALIGNED,
+    val preferredQwertyNineGridNumberPad: Boolean = false,
+    val autoPopNineGridOnNumericField: Boolean = true,
     val spaceLongPressAction: SpaceLongPressAction = SpaceLongPressAction.VOICE_HOLD,
     val liveWriteToEditor: Boolean = true, // 实时写入输入框（v3.0 默认开启）
     val inputScheme: InputScheme = if (com.typefree.ime.BuildConfig.USE_PRIVATE_DICT) InputScheme.FLYPY_TABLE else InputScheme.RIME_PINYIN, // 音形专享版或老用户升级默认 FLYPY_TABLE；标准版新装默认 RIME_PINYIN (真实 librime 1.17.0)

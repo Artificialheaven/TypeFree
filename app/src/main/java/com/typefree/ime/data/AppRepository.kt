@@ -526,6 +526,18 @@ class AppRepository(
                 candidateFontScale = resolvedCandidateFontScale,
                 oneHandedMode = resolvedOneHandedMode,
                 t9LeftHandedMirror = resolvedT9LeftHandedMirror,
+                languageKeyAlignment = parsed.languageKeyAlignment
+                    ?: com.typefree.ime.ime.LanguageKeyAlignment.LEFT_ALIGNED,
+                preferredQwertyNineGridNumberPad = if (raw.contains("\"preferredQwertyNineGridNumberPad\"")) {
+                    parsed.preferredQwertyNineGridNumberPad
+                } else {
+                    false
+                },
+                autoPopNineGridOnNumericField = if (raw.contains("\"autoPopNineGridOnNumericField\"")) {
+                    parsed.autoPopNineGridOnNumericField
+                } else {
+                    true
+                },
                 spaceLongPressAction = resolvedSpaceLongPressAction,
                 hapticFeedback = resolvedHapticPreset != HapticPreset.OFF,
                 hapticPreset = resolvedHapticPreset,

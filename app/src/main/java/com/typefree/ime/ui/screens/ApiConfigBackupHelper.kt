@@ -75,6 +75,9 @@ object ApiConfigBackupHelper {
         "candidateFontScale",
         "oneHandedMode",
         "t9LeftHandedMirror",
+        "languageKeyAlignment",
+        "preferredQwertyNineGridNumberPad",
+        "autoPopNineGridOnNumericField",
         "spaceLongPressAction",
         "liveWriteToEditor",
         "inputScheme",
@@ -888,6 +891,16 @@ object ApiConfigBackupHelper {
             val mergedT9LeftHandedMirror = rootObj.optBoolean("t9LeftHandedMirror")
                 ?: existingSettings.t9LeftHandedMirror
 
+            val mergedLanguageKeyAlignment = rootObj.optString("languageKeyAlignment")?.let { rawAlign ->
+                com.typefree.ime.ime.LanguageKeyAlignment.entries.firstOrNull { it.name.equals(rawAlign, ignoreCase = true) }
+            } ?: existingSettings.languageKeyAlignment
+
+            val mergedPreferredNineGrid = rootObj.optBoolean("preferredQwertyNineGridNumberPad")
+                ?: existingSettings.preferredQwertyNineGridNumberPad
+
+            val mergedAutoPopNineGrid = rootObj.optBoolean("autoPopNineGridOnNumericField")
+                ?: existingSettings.autoPopNineGridOnNumericField
+
             val mergedSpaceLongPressAction = rootObj.optString("spaceLongPressAction")?.let { rawAction ->
                 SpaceLongPressAction.entries.firstOrNull { it.name.equals(rawAction, ignoreCase = true) }
             } ?: existingSettings.spaceLongPressAction
@@ -1013,6 +1026,9 @@ object ApiConfigBackupHelper {
                 candidateFontScale = mergedCandidateFontScale,
                 oneHandedMode = mergedOneHandedMode,
                 t9LeftHandedMirror = mergedT9LeftHandedMirror,
+                languageKeyAlignment = mergedLanguageKeyAlignment,
+                preferredQwertyNineGridNumberPad = mergedPreferredNineGrid,
+                autoPopNineGridOnNumericField = mergedAutoPopNineGrid,
                 spaceLongPressAction = mergedSpaceLongPressAction,
                 liveWriteToEditor = rootObj.optBoolean("liveWriteToEditor")
                     ?: existingSettings.liveWriteToEditor,

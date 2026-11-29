@@ -222,32 +222,18 @@ fun KeyboardScreen(
                 verticalArrangement = Arrangement.spacedBy(if (isActiveQwertyGrid) 2.dp else 4.dp)
             ) {
                 when {
-                    uiState.isClipboardOpen -> {
-                        ClipboardKeyboardPanel(
-                            items = clipboardItems,
-                            clipboardEnabled = settings.clipboardEnabled,
-                            selectedEditorText = uiState.rawSelectedText,
-                            onPasteText = onPasteClipboardText,
-                            onTogglePin = onTogglePinClipboardItem,
-                            onDeleteItem = onDeleteClipboardItem,
-                            onClearUnpinned = onClearUnpinnedClipboard,
-                            onSaveSelectionToClipboard = onSaveSelectionToClipboard,
-                            onEnableClipboard = onEnableClipboard,
-                            onOpenClipboardSettings = onOpenClipboardSettings,
-                            onClose = onCloseClipboard,
-                            onHideKeyboard = onHideKeyboard,
-                            onInsertSpace = onInsertSpace,
-                            onBackspace = onBackspace
-                        )
-                    }
+                    uiState.isClipboardOpen -> ClipboardKeyboardPanel(
+                        items = clipboardItems, clipboardEnabled = settings.clipboardEnabled,
+                        selectedEditorText = uiState.rawSelectedText, onPasteText = onPasteClipboardText,
+                        onTogglePin = onTogglePinClipboardItem, onDeleteItem = onDeleteClipboardItem,
+                        onClearUnpinned = onClearUnpinnedClipboard, onSaveSelectionToClipboard = onSaveSelectionToClipboard,
+                        onEnableClipboard = onEnableClipboard, onOpenClipboardSettings = onOpenClipboardSettings,
+                        onClose = onCloseClipboard, onHideKeyboard = onHideKeyboard,
+                        onInsertSpace = onInsertSpace, onBackspace = onBackspace
+                    )
                     uiState.isExpressionPanelOpen -> ExpressionSymbolPanelHost(uiState, settings, onAction)
-                    uiState.tabMode == KeyboardTabMode.VOICE &&
-                        resolvedSubPanel == VoiceSubPanel.ASK_AI_CARD -> {
-                        AskAiCardPanel(
-                            uiState = uiState,
-                            onAction = onAction
-                        )
-                    }
+                    uiState.tabMode == KeyboardTabMode.VOICE && resolvedSubPanel == VoiceSubPanel.ASK_AI_CARD ->
+                        AskAiCardPanel(uiState = uiState, onAction = onAction)
 
                     uiState.tabMode == KeyboardTabMode.VOICE &&
                         resolvedSubPanel == VoiceSubPanel.HELP_ME_WRITE -> {
@@ -370,7 +356,10 @@ fun KeyboardScreen(
                                     onStartVoiceDictation = { onAction(ImeUiAction.HoldStartInPlaceVoice) },
                                     onStopVoiceDictation = { onAction(ImeUiAction.HoldReleaseInPlaceVoice) },
                                     onOpenAskAiCard = { onAction(ImeUiAction.OpenAskAiCard) },
-                                    onDismissInlineAutofill = { onAction(ImeUiAction.DismissInlineAutofill) }
+                                    onDismissInlineAutofill = { onAction(ImeUiAction.DismissInlineAutofill) },
+                                    isNumberLayerActive = uiState.isNumberLayerActive && uiState.tabMode == KeyboardTabMode.QWERTY,
+                                    isNineGridNumberPad = uiState.isNineGridNumberPadActive,
+                                    onSelectNineGridNumberPad = { onAction(ImeUiAction.SelectTopBarNineGrid(it)) }
                                 )
                             }
                         }
@@ -443,8 +432,21 @@ fun KeyboardScreen(
 
                                 uiState.tabMode == KeyboardTabMode.QWERTY -> {
                                     val customSchemaName = remember(uiState.activeInputScheme, uiState.inputSessionToken) { runCatching { com.typefree.ime.TypeFreeApp.instance.rimeDataManager.readCustomSchemaName() }.getOrNull() }
+                                    val autoPopNineGrid = remember(uiState.currentInputType, settings.autoPopNineGridOnNumericField) {
+                                        shouldAutoPopNineGridNumberPad(uiState.currentInputType, settings.autoPopNineGridOnNumericField)
+                                    }
                                     if (uiState.activeInputScheme == InputScheme.RIME_T9_PINYIN && uiState.isFlypyChineseMode) {
-                                        BuiltInT9KeyboardHost(uiState, settings.qwertyKeyPopupPreview, onAction, settings.backspaceSwipeUpClearEnabled, settings.spaceLongPressAction)
+                                        BuiltInT9KeyboardHost(
+                                            uiState = uiState,
+                                            showKeyPopupPreview = settings.qwertyKeyPopupPreview,
+                                            onAction = onAction,
+                                            backspaceSwipeUpClearEnabled = settings.backspaceSwipeUpClearEnabled,
+                                            spaceLongPressAction = settings.spaceLongPressAction,
+                                            languageKeyAlignment = settings.languageKeyAlignment,
+                                            onNumberLayerStateChanged = { isNum, isNine -> onAction(ImeUiAction.UpdateNumberLayerState(isNum, isNine)) },
+                                            autoPopNineGridNumberPad = autoPopNineGrid,
+                                            externalNineGridOverride = uiState.externalNineGridOverride
+                                        )
                                     } else BuiltInQwertyKeyboard(
                                         enterActionInfo = uiState.resolveEnterActionInfo(LocalAppLanguage.current != AppLang.EN),
                                         isFlypyChineseMode = uiState.isFlypyChineseMode,
@@ -485,7 +487,13 @@ fun KeyboardScreen(
                                         onHoldStartInPlaceVoice = { onAction(ImeUiAction.HoldStartInPlaceVoice) },
                                         onHoldReleaseInPlaceVoice = { onAction(ImeUiAction.HoldReleaseInPlaceVoice) },
                                         onSwipeUpPeriodSlash = { onAction(ImeUiAction.SwipeUpPeriodSlash) },
-                                        onOpenExpressionPanel = { onAction(ImeUiAction.OpenExpressionPanel(it)) }
+                                        onOpenExpressionPanel = { onAction(ImeUiAction.OpenExpressionPanel(it)) },
+                                        languageKeyAlignment = settings.languageKeyAlignment,
+                                        preferredNineGridNumberPad = settings.preferredQwertyNineGridNumberPad,
+                                        autoPopNineGridNumberPad = autoPopNineGrid,
+                                        onPreferredNineGridChanged = { onAction(ImeUiAction.SelectPreferredNineGrid(it)) },
+                                        onNumberLayerStateChanged = { isNum, isNine -> onAction(ImeUiAction.UpdateNumberLayerState(isNum, isNine)) },
+                                        externalNineGridOverride = uiState.externalNineGridOverride
                                     )
 
                                     if (

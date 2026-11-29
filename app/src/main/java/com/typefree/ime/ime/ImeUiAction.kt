@@ -105,6 +105,9 @@ sealed interface ImeUiAction {
     data class SelectT9QuickPunctuation(val symbol: String) : ImeUiAction
     data object DismissT9QuickPunctuation : ImeUiAction
     data object DismissInlineAutofill : ImeUiAction
+    data class UpdateNumberLayerState(val isNumberLayer: Boolean, val isNineGrid: Boolean) : ImeUiAction
+    data class SelectPreferredNineGrid(val preferNineGrid: Boolean) : ImeUiAction
+    data class SelectTopBarNineGrid(val wantNineGrid: Boolean) : ImeUiAction
     data object ClearFlypyComposing : ImeUiAction
     data object FlushFlypyComposing : ImeUiAction
     data object ToggleFlypyCandidateSheet : ImeUiAction

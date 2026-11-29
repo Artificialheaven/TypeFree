@@ -120,10 +120,6 @@ internal val T9_IDLE_PUNCTUATIONS: List<Pair<String, String?>> = listOf(
     "—" to null
 )
 
-private val T9_NUMBER_SIDE_SYMBOLS: List<String> = listOf(
-    "+", "-", "*", "/", "=", "%", ":", "(", ")", "#"
-)
-
 private val T9_SYMBOL_PAGE_1: List<List<String>> = listOf(
     listOf("，", "。", "？", "！", "、", "：", "；"),
     listOf("“", "”", "（", "）", "《", "》", "【"),
@@ -177,21 +173,49 @@ fun BuiltInT9Keyboard(
     onOpenExpressionPanel: ((ExpressionTab) -> Unit)? = null,
     inputSessionToken: Int = 0,
     showKeyPopupPreview: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    languageKeyAlignment: LanguageKeyAlignment = LanguageKeyAlignment.LEFT_ALIGNED,
+    onNumberLayerStateChanged: (isNumberLayer: Boolean, isNineGrid: Boolean) -> Unit = { _, _ -> },
+    autoPopNineGridNumberPad: Boolean = false,
+    externalNineGridOverride: Boolean? = null
 ) {
     val palette = LocalTypeFreeKeyboardPalette.current
-    var activeLayer by remember { mutableStateOf(T9KeyboardLayer.MAIN) }
+    var activeLayer by remember {
+        mutableStateOf(if (autoPopNineGridNumberPad) T9KeyboardLayer.NUMBER else T9KeyboardLayer.MAIN)
+    }
     var isMoreSymbols by remember { mutableStateOf(false) }
+    var isNumberHorizontalSymbols by remember { mutableStateOf(false) }
+    val currentOnNumberLayerStateChanged by rememberUpdatedState(onNumberLayerStateChanged)
 
     var rootOriginInWindow by remember { mutableStateOf(Offset.Zero) }
     var rootSizePx by remember { mutableStateOf(IntSize.Zero) }
     var previewSeq by remember { mutableLongStateOf(0L) }
     var activePopup by remember { mutableStateOf<T9PopupPreview?>(null) }
 
-    LaunchedEffect(inputSessionToken) {
-        activeLayer = T9KeyboardLayer.MAIN
+    LaunchedEffect(inputSessionToken, autoPopNineGridNumberPad) {
+        activeLayer = if (autoPopNineGridNumberPad) T9KeyboardLayer.NUMBER else T9KeyboardLayer.MAIN
         isMoreSymbols = false
+        isNumberHorizontalSymbols = false
         activePopup = null
+    }
+
+    LaunchedEffect(externalNineGridOverride) {
+        if (externalNineGridOverride != null && (activeLayer == T9KeyboardLayer.NUMBER || isNumberHorizontalSymbols)) {
+            if (externalNineGridOverride) {
+                isNumberHorizontalSymbols = false
+                activeLayer = T9KeyboardLayer.NUMBER
+            } else {
+                isMoreSymbols = false
+                isNumberHorizontalSymbols = true
+                activeLayer = T9KeyboardLayer.SYMBOL
+            }
+        }
+    }
+
+    LaunchedEffect(activeLayer, isNumberHorizontalSymbols) {
+        val isNumLayer = activeLayer == T9KeyboardLayer.NUMBER ||
+            (activeLayer == T9KeyboardLayer.SYMBOL && isNumberHorizontalSymbols)
+        currentOnNumberLayerStateChanged(isNumLayer, activeLayer == T9KeyboardLayer.NUMBER)
     }
 
     val showPreview: (String, Float, Float) -> Long = { label, cx, top ->
@@ -235,6 +259,7 @@ fun BuiltInT9Keyboard(
                     onClearComposing = onClearComposing,
                     onOpenNumberLayer = {
                         if (isComposing) onFlushComposingBeforeLayerSwitch()
+                        isNumberHorizontalSymbols = false
                         activeLayer = T9KeyboardLayer.NUMBER
                     },
                     onOpenSymbolLayer = {
@@ -243,6 +268,7 @@ fun BuiltInT9Keyboard(
                             onOpenExpressionPanel(ExpressionTab.SYMBOL)
                         } else {
                             isMoreSymbols = false
+                            isNumberHorizontalSymbols = false
                             activeLayer = T9KeyboardLayer.SYMBOL
                         }
                     },
@@ -252,6 +278,7 @@ fun BuiltInT9Keyboard(
                             onOpenExpressionPanel(ExpressionTab.EMOJI)
                         } else {
                             isMoreSymbols = false
+                            isNumberHorizontalSymbols = false
                             activeLayer = T9KeyboardLayer.SYMBOL
                         }
                     },
@@ -263,19 +290,29 @@ fun BuiltInT9Keyboard(
                     spaceLongPressAction = spaceLongPressAction,
                     isInPlaceVoiceActive = isInPlaceVoiceActive,
                     onHoldStartInPlaceVoice = onHoldStartInPlaceVoice,
-                    onHoldReleaseInPlaceVoice = onHoldReleaseInPlaceVoice
+                    onHoldReleaseInPlaceVoice = onHoldReleaseInPlaceVoice,
+                    languageKeyAlignment = languageKeyAlignment
                 )
             }
 
             T9KeyboardLayer.NUMBER -> {
-                T9NumberPad(
+                SharedNineGridNumberPad(
                     enterActionInfo = enterActionInfo,
                     onCommitDigitOrSymbol = onCommitSecondarySymbol,
                     onInsertSpace = onInsertSpace,
+                    onMoveCursorByStep = onMoveCursorByStep,
                     onBackspace = onBackspace,
                     onSwipeUpBackspaceUndo = onSwipeUpBackspaceUndo,
                     onEnterOrNewline = onEnterOrNewline,
-                    onReturnToMain = { activeLayer = T9KeyboardLayer.MAIN }
+                    onReturnToMain = {
+                        isNumberHorizontalSymbols = false
+                        activeLayer = T9KeyboardLayer.MAIN
+                    },
+                    onSwitchToHorizontalSymbols = {
+                        isMoreSymbols = false
+                        isNumberHorizontalSymbols = true
+                        activeLayer = T9KeyboardLayer.SYMBOL
+                    }
                 )
             }
 
@@ -290,7 +327,10 @@ fun BuiltInT9Keyboard(
                     onInsertSpace = onInsertSpace,
                     onBackspace = onBackspace,
                     onEnterOrNewline = onEnterOrNewline,
-                    onReturnToMain = { activeLayer = T9KeyboardLayer.MAIN }
+                    onReturnToMain = {
+                        isNumberHorizontalSymbols = false
+                        activeLayer = T9KeyboardLayer.MAIN
+                    }
                 )
             }
         }
@@ -357,7 +397,8 @@ private fun T9MainPad(
     spaceLongPressAction: SpaceLongPressAction,
     isInPlaceVoiceActive: Boolean,
     onHoldStartInPlaceVoice: () -> Unit,
-    onHoldReleaseInPlaceVoice: () -> Unit
+    onHoldReleaseInPlaceVoice: () -> Unit,
+    languageKeyAlignment: LanguageKeyAlignment = LanguageKeyAlignment.LEFT_ALIGNED
 ) {
     val palette = LocalTypeFreeKeyboardPalette.current
     val metrics = LocalKeyboardMetrics.current
@@ -461,17 +502,31 @@ private fun T9MainPad(
                 }
             }
 
-            T9SymbolEmojiKey(
-                label = "符号",
-                topBadge = "",
-                containerColor = palette.keyCapSecondaryBg,
-                contentColor = palette.keyTextPrimary,
-                onTap = onOpenSymbolLayer,
-                onOpenEmoji = onOpenEmojiPanel,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            )
+            if (languageKeyAlignment == LanguageKeyAlignment.LEFT_ALIGNED) {
+                T9SymbolEmojiKey(
+                    label = "123",
+                    topBadge = "↑☺",
+                    containerColor = palette.keyCapSecondaryBg,
+                    contentColor = palette.keyTextPrimary,
+                    onTap = onOpenNumberLayer,
+                    onOpenEmoji = onOpenEmojiPanel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+            } else {
+                T9SymbolEmojiKey(
+                    label = tr("符号", "Sym", "符號"),
+                    topBadge = "",
+                    containerColor = palette.keyCapSecondaryBg,
+                    contentColor = palette.keyTextPrimary,
+                    onTap = onOpenSymbolLayer,
+                    onOpenEmoji = onOpenEmojiPanel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+            }
         }
 
         // Center Column: 3×3 T9 Grid + Bottom Row (`123`, `空格`, `中/英`)
@@ -515,44 +570,82 @@ private fun T9MainPad(
                 }
             }
 
-            // Bottom Row: `123` + `空格` (with cursor slide) + `中/英`
+            // Bottom Row:
+            // - LEFT_ALIGNED (default): `[中/英]` (Slot 2 aligned with 26-key!) + `空格` + `[符号]` (swipe-up Emoji)
+            // - RIGHT_ALIGNED: `123` + `空格` + `[中/英]` (right-aligned with 26-key!)
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                T9ActionKey(
-                    label = "123",
-                    containerColor = palette.keyCapSecondaryBg,
-                    contentColor = palette.keyTextPrimary,
-                    consumeUpAck = isComposing,
-                    onClick = onOpenNumberLayer,
-                    modifier = Modifier
-                        .weight(0.92f)
-                        .fillMaxHeight()
-                )
-                T9SpaceKey(
-                    label = if (isComposing) "选词" else "九键",
-                    isComposing = isComposing,
-                    spaceLongPressAction = spaceLongPressAction,
-                    isInPlaceVoiceActive = isInPlaceVoiceActive,
-                    onTapSpace = onInsertSpace,
-                    onMoveCursorByStep = onMoveCursorByStep,
-                    onHoldStartInPlaceVoice = onHoldStartInPlaceVoice,
-                    onHoldReleaseInPlaceVoice = onHoldReleaseInPlaceVoice,
-                    modifier = Modifier
-                        .weight(1.42f)
-                        .fillMaxHeight()
-                )
-                T9ActionKey(
-                    label = "中/英",
-                    containerColor = palette.keyCapSecondaryBg,
-                    contentColor = palette.keyTextPrimary,
-                    onClick = onToggleLanguageMode,
-                    modifier = Modifier
-                        .weight(0.86f)
-                        .fillMaxHeight()
-                )
+                if (languageKeyAlignment == LanguageKeyAlignment.LEFT_ALIGNED) {
+                    T9ActionKey(
+                        label = "中/英",
+                        containerColor = palette.keyCapSecondaryBg,
+                        contentColor = palette.keyTextPrimary,
+                        onClick = onToggleLanguageMode,
+                        modifier = Modifier
+                            .weight(0.92f)
+                            .fillMaxHeight()
+                    )
+                    T9SpaceKey(
+                        label = if (isComposing) "选词" else "九键",
+                        isComposing = isComposing,
+                        spaceLongPressAction = spaceLongPressAction,
+                        isInPlaceVoiceActive = isInPlaceVoiceActive,
+                        onTapSpace = onInsertSpace,
+                        onMoveCursorByStep = onMoveCursorByStep,
+                        onHoldStartInPlaceVoice = onHoldStartInPlaceVoice,
+                        onHoldReleaseInPlaceVoice = onHoldReleaseInPlaceVoice,
+                        modifier = Modifier
+                            .weight(1.42f)
+                            .fillMaxHeight()
+                    )
+                    T9SymbolEmojiKey(
+                        label = tr("符号", "Sym", "符號"),
+                        topBadge = "",
+                        containerColor = palette.keyCapSecondaryBg,
+                        contentColor = palette.keyTextPrimary,
+                        onTap = onOpenSymbolLayer,
+                        onOpenEmoji = onOpenEmojiPanel,
+                        modifier = Modifier
+                            .weight(0.86f)
+                            .fillMaxHeight()
+                    )
+                } else {
+                    T9ActionKey(
+                        label = "123",
+                        containerColor = palette.keyCapSecondaryBg,
+                        contentColor = palette.keyTextPrimary,
+                        consumeUpAck = isComposing,
+                        onClick = onOpenNumberLayer,
+                        modifier = Modifier
+                            .weight(0.92f)
+                            .fillMaxHeight()
+                    )
+                    T9SpaceKey(
+                        label = if (isComposing) "选词" else "九键",
+                        isComposing = isComposing,
+                        spaceLongPressAction = spaceLongPressAction,
+                        isInPlaceVoiceActive = isInPlaceVoiceActive,
+                        onTapSpace = onInsertSpace,
+                        onMoveCursorByStep = onMoveCursorByStep,
+                        onHoldStartInPlaceVoice = onHoldStartInPlaceVoice,
+                        onHoldReleaseInPlaceVoice = onHoldReleaseInPlaceVoice,
+                        modifier = Modifier
+                            .weight(1.42f)
+                            .fillMaxHeight()
+                    )
+                    T9ActionKey(
+                        label = "中/英",
+                        containerColor = palette.keyCapSecondaryBg,
+                        contentColor = palette.keyTextPrimary,
+                        onClick = onToggleLanguageMode,
+                        modifier = Modifier
+                            .weight(0.86f)
+                            .fillMaxHeight()
+                    )
+                }
             }
         }
 
@@ -593,186 +686,6 @@ private fun T9MainPad(
                 )
             }
 
-            T9ActionKey(
-                label = enterActionInfo.label,
-                containerColor = palette.primaryMicSolid,
-                contentColor = palette.onPrimaryMic,
-                fontWeight = FontWeight.Bold,
-                onClick = onEnterOrNewline,
-                modifier = Modifier
-                    .weight(2f)
-                    .fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun T9NumberPad(
-    enterActionInfo: EnterActionInfo,
-    onCommitDigitOrSymbol: (String) -> Unit,
-    onInsertSpace: () -> Unit,
-    onBackspace: () -> Unit,
-    onSwipeUpBackspaceUndo: () -> Unit,
-    onEnterOrNewline: () -> Unit,
-    onReturnToMain: () -> Unit
-) {
-    val palette = LocalTypeFreeKeyboardPalette.current
-    val rows = remember {
-        listOf(
-            listOf("1", "2", "3"),
-            listOf("4", "5", "6"),
-            listOf("7", "8", "9")
-        )
-    }
-
-    Row(modifier = Modifier.fillMaxSize()) {
-        // Left Column: Math & format symbols rail + Return button
-        Column(
-            modifier = Modifier
-                .weight(0.92f)
-                .fillMaxHeight()
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(3f)
-                    .fillMaxWidth()
-                    .padding(T9_CELL_PAD)
-                    .clip(RoundedCornerShape(T9_KEY_CORNER))
-                    .background(palette.keyCapSecondaryBg)
-                    .border(0.8.dp, palette.keyBorder, RoundedCornerShape(T9_KEY_CORNER))
-            ) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    itemsIndexed(T9_NUMBER_SIDE_SYMBOLS) { idx, sym ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(34.dp)
-                                .clickable { onCommitDigitOrSymbol(sym) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = sym,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = palette.keyTextPrimary,
-                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                            )
-                        }
-                        if (idx < T9_NUMBER_SIDE_SYMBOLS.lastIndex) {
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = palette.keyBorder.copy(alpha = 0.55f)
-                            )
-                        }
-                    }
-                }
-            }
-
-            T9ActionKey(
-                label = "返回",
-                containerColor = palette.keyCapSecondaryBg,
-                contentColor = palette.keyTextPrimary,
-                consumeUpAck = false,
-                onClick = onReturnToMain,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            )
-        }
-
-        // Center Column: Large 3×4 telephone-style digits
-        Column(
-            modifier = Modifier
-                .weight(3.15f)
-                .fillMaxHeight()
-        ) {
-            rows.forEach { digits ->
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    digits.forEach { d ->
-                        T9ActionKey(
-                            label = d,
-                            containerColor = palette.keyCapBg,
-                            contentColor = palette.keyTextPrimary,
-                            fontSizeSp = 20,
-                            fontWeight = FontWeight.Medium,
-                            onClick = { onCommitDigitOrSymbol(d) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                T9ActionKey(
-                    label = ".",
-                    containerColor = palette.keyCapBg,
-                    contentColor = palette.keyTextPrimary,
-                    fontSizeSp = 20,
-                    onClick = { onCommitDigitOrSymbol(".") },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                T9ActionKey(
-                    label = "0",
-                    containerColor = palette.keyCapBg,
-                    contentColor = palette.keyTextPrimary,
-                    fontSizeSp = 20,
-                    fontWeight = FontWeight.Medium,
-                    onClick = { onCommitDigitOrSymbol("0") },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                T9ActionKey(
-                    label = "空格",
-                    containerColor = palette.keyCapSecondaryBg,
-                    contentColor = palette.keyTextPrimary,
-                    onClick = onInsertSpace,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-            }
-        }
-
-        // Right Column: Backspace + `@` + Double-height Enter
-        Column(
-            modifier = Modifier
-                .weight(0.95f)
-                .fillMaxHeight()
-        ) {
-            T9BackspaceKey(
-                onBackspace = onBackspace,
-                onSwipeUpUndo = onSwipeUpBackspaceUndo,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            )
-            T9ActionKey(
-                label = "@",
-                containerColor = palette.keyCapSecondaryBg,
-                contentColor = palette.keyTextPrimary,
-                fontSizeSp = 16,
-                onClick = { onCommitDigitOrSymbol("@") },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            )
             T9ActionKey(
                 label = enterActionInfo.label,
                 containerColor = palette.primaryMicSolid,
@@ -1443,7 +1356,11 @@ fun BuiltInT9KeyboardHost(
     onAction: (ImeUiAction) -> Unit,
     backspaceSwipeUpClearEnabled: Boolean = false,
     spaceLongPressAction: SpaceLongPressAction = SpaceLongPressAction.VOICE_HOLD,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    languageKeyAlignment: LanguageKeyAlignment = LanguageKeyAlignment.LEFT_ALIGNED,
+    onNumberLayerStateChanged: (isNumberLayer: Boolean, isNineGrid: Boolean) -> Unit = { _, _ -> },
+    autoPopNineGridNumberPad: Boolean = false,
+    externalNineGridOverride: Boolean? = null
 ) {
     BuiltInT9Keyboard(
         enterActionInfo = uiState.enterActionInfo,
@@ -1473,6 +1390,10 @@ fun BuiltInT9KeyboardHost(
         onOpenExpressionPanel = { onAction(ImeUiAction.OpenExpressionPanel(it)) },
         inputSessionToken = uiState.inputSessionToken,
         showKeyPopupPreview = showKeyPopupPreview,
-        modifier = modifier
+        modifier = modifier,
+        languageKeyAlignment = languageKeyAlignment,
+        onNumberLayerStateChanged = onNumberLayerStateChanged,
+        autoPopNineGridNumberPad = autoPopNineGridNumberPad,
+        externalNineGridOverride = externalNineGridOverride
     )
 }

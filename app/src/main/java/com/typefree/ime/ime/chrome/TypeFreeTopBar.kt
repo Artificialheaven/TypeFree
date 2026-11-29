@@ -330,7 +330,10 @@ fun TypeFreeTopBar(
     onToggleClipboard: () -> Unit = {},
     onStartVoiceDictation: () -> Unit = {},
     onStopVoiceDictation: () -> Unit = {},
-    onDismissInlineAutofill: () -> Unit = {}
+    onDismissInlineAutofill: () -> Unit = {},
+    isNumberLayerActive: Boolean = false,
+    isNineGridNumberPad: Boolean = false,
+    onSelectNineGridNumberPad: (Boolean) -> Unit = {}
 ) {
     val palette = LocalTypeFreeKeyboardPalette.current
     val appLang = LocalAppLanguage.current
@@ -438,6 +441,55 @@ fun TypeFreeTopBar(
             .fillMaxWidth()
             .height(metrics.topBarHeight)
     ) {
+        if (isNumberLayerActive && !uiState.isFlypyComposing && !uiState.isToolPanelOpen) {
+            val isUltraNarrow = maxWidth < 300.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+            ) {
+                Row(
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    TopBarToolPanelButton(
+                        isOpen = uiState.isToolPanelOpen,
+                        onClick = onToggleToolPanel
+                    )
+                    if (slotState.showUndoButton && !isUltraNarrow) {
+                        TopBarUndoIconButton(onClick = onPerformUndo)
+                    }
+                }
+
+                TopBarNumberLayerSegmentedCapsule(
+                    isNineGridNumberPad = isNineGridNumberPad,
+                    compactPadding = isUltraNarrow,
+                    onSelectNineGridNumberPad = onSelectNineGridNumberPad,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+
+                Row(
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    TopBarClipboardIconButton(
+                        isOpen = uiState.isClipboardOpen,
+                        hasFreshClip = freshClip != null,
+                        onClick = onToggleClipboard
+                    )
+                    QwertyTopBarHoldVoiceCapsule(
+                        isRecordingInPlace = uiState.voicePhase is VoicePhase.Recording,
+                        onTapSwitchToVoice = { onSelectTabMode(KeyboardTabMode.VOICE) },
+                        onStartVoiceDictation = onStartVoiceDictation,
+                        onStopVoiceDictation = onStopVoiceDictation
+                    )
+                }
+            }
+            return@BoxWithConstraints
+        }
+
         val qwertyPlan = if (isQwertyRightCluster) {
             TopBarSlotPolicy.resolveQwertyBarLayout(
                 availableWidthDp = maxWidth.value,
@@ -901,6 +953,87 @@ fun TypeFreeTopBar(
                 }
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun TopBarNumberLayerSegmentedCapsule(
+    isNineGridNumberPad: Boolean,
+    compactPadding: Boolean = false,
+    onSelectNineGridNumberPad: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalTypeFreeKeyboardPalette.current
+    val view = LocalView.current
+    val hPad = if (compactPadding) 6.dp else 9.dp
+
+    Row(
+        modifier = modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.capsuleTrackBg)
+            .border(1.dp, palette.keyBorder, RoundedCornerShape(14.dp))
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        val rowSelected = !isNineGridNumberPad
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (rowSelected) palette.capsuleSelectedBg else Color.Transparent)
+                .then(
+                    if (rowSelected) {
+                        Modifier.border(0.6.dp, palette.keyBorder, RoundedCornerShape(12.dp))
+                    } else {
+                        Modifier
+                    }
+                )
+                .clickable {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onSelectNineGridNumberPad(false)
+                }
+                .padding(horizontal = hPad),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = tr("横排数符", "Row", "橫排數符"),
+                color = if (rowSelected) palette.keyTextPrimary else palette.keyTextMuted,
+                fontSize = 11.sp,
+                fontWeight = if (rowSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1
+            )
+        }
+
+        val nineSelected = isNineGridNumberPad
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (nineSelected) palette.capsuleSelectedBg else Color.Transparent)
+                .then(
+                    if (nineSelected) {
+                        Modifier.border(0.6.dp, palette.keyBorder, RoundedCornerShape(12.dp))
+                    } else {
+                        Modifier
+                    }
+                )
+                .clickable {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onSelectNineGridNumberPad(true)
+                }
+                .padding(horizontal = hPad),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = tr("九宫数字", "9-Pad", "九宮數字"),
+                color = if (nineSelected) palette.keyTextPrimary else palette.keyTextMuted,
+                fontSize = 11.sp,
+                fontWeight = if (nineSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1
+            )
         }
     }
 }

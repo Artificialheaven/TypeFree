@@ -339,7 +339,13 @@ fun BuiltInQwertyKeyboard(
     onHoldStartInPlaceVoice: () -> Unit = {},
     onHoldReleaseInPlaceVoice: () -> Unit = {},
     onOpenExpressionPanel: (ExpressionTab) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    languageKeyAlignment: LanguageKeyAlignment = LanguageKeyAlignment.LEFT_ALIGNED,
+    preferredNineGridNumberPad: Boolean = false,
+    autoPopNineGridNumberPad: Boolean = false,
+    onPreferredNineGridChanged: (Boolean) -> Unit = {},
+    onNumberLayerStateChanged: (isNumberLayer: Boolean, isNineGrid: Boolean) -> Unit = { _, _ -> },
+    externalNineGridOverride: Boolean? = null
 ) {
     val palette = LocalTypeFreeKeyboardPalette.current
     val metrics = LocalKeyboardMetrics.current
@@ -347,7 +353,10 @@ fun BuiltInQwertyKeyboard(
     val keyFeedback = LocalKeyFeedbackTrigger.current
     val hostView = LocalView.current
 
-    var isSymbolLayer by remember { mutableStateOf(false) }
+    var activeLayer by remember {
+        mutableStateOf(NineGridErgonomicsPolicy.resolveInitialQwertyLayer(autoPopNineGridNumberPad))
+    }
+    var prevPreferredNineGrid by remember { mutableStateOf(preferredNineGridNumberPad) }
     var isMoreSymbols by remember { mutableStateOf(false) }
     var shiftState by remember {
         mutableStateOf(
@@ -361,9 +370,10 @@ fun BuiltInQwertyKeyboard(
     var rootSizePx by remember { mutableStateOf(IntSize.Zero) }
     var previewSeq by remember { mutableLongStateOf(0L) }
     var activeKeyPreview by remember { mutableStateOf<PressedKeyPreview?>(null) }
+    val currentOnNumberLayerStateChanged by rememberUpdatedState(onNumberLayerStateChanged)
 
-    LaunchedEffect(inputSessionToken) {
-        isSymbolLayer = false
+    LaunchedEffect(inputSessionToken, autoPopNineGridNumberPad) {
+        activeLayer = NineGridErgonomicsPolicy.resolveInitialQwertyLayer(autoPopNineGridNumberPad)
         isMoreSymbols = false
         if (!isFlypyChineseMode && autoCapShift) {
             shiftState = ShiftKeyState.ONCE
@@ -373,6 +383,39 @@ fun BuiltInQwertyKeyboard(
             shiftSetByAutoCap = false
         }
         activeKeyPreview = null
+    }
+
+    LaunchedEffect(preferredNineGridNumberPad) {
+        if (preferredNineGridNumberPad != prevPreferredNineGrid) {
+            prevPreferredNineGrid = preferredNineGridNumberPad
+            if (activeLayer != QwertyKeyboardLayer.MAIN) {
+                activeLayer = if (preferredNineGridNumberPad) {
+                    QwertyKeyboardLayer.NUMBER_NINE_GRID
+                } else {
+                    QwertyKeyboardLayer.SYMBOL_HORIZONTAL
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(externalNineGridOverride) {
+        if (externalNineGridOverride != null && activeLayer != QwertyKeyboardLayer.MAIN) {
+            val targetLayer = if (externalNineGridOverride) {
+                QwertyKeyboardLayer.NUMBER_NINE_GRID
+            } else {
+                QwertyKeyboardLayer.SYMBOL_HORIZONTAL
+            }
+            if (activeLayer != targetLayer) {
+                activeLayer = targetLayer
+            }
+        }
+    }
+
+    LaunchedEffect(activeLayer) {
+        currentOnNumberLayerStateChanged(
+            activeLayer != QwertyKeyboardLayer.MAIN,
+            activeLayer == QwertyKeyboardLayer.NUMBER_NINE_GRID
+        )
     }
 
     LaunchedEffect(autoCapShift, isFlypyChineseMode) {
@@ -387,6 +430,8 @@ fun BuiltInQwertyKeyboard(
         }
     }
 
+    val isSymbolLayer = activeLayer != QwertyKeyboardLayer.MAIN
+    val isHorizontalSymbolLayer = activeLayer == QwertyKeyboardLayer.SYMBOL_HORIZONTAL
     val isUpperCase = shiftState != ShiftKeyState.OFF
     val showUppercaseKeycap = isFlypyChineseMode || isUpperCase
     val hasActiveFlypyComposing = isFlypyChineseMode && flypyComposingCode.isNotEmpty()
@@ -451,6 +496,31 @@ fun BuiltInQwertyKeyboard(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
+            if (activeLayer == QwertyKeyboardLayer.NUMBER_NINE_GRID) {
+                SharedNineGridNumberPad(
+                    enterActionInfo = enterActionInfo,
+                    onCommitDigitOrSymbol = onCommitSecondarySymbol,
+                    onInsertSpace = onInsertSpace,
+                    onMoveCursorByStep = onMoveCursorByStep,
+                    onBackspace = onBackspace,
+                    onSwipeUpBackspaceUndo = if (backspaceSwipeUpClearEnabled) onSwipeUpBackspaceClear else onSwipeUpBackspaceUndo,
+                    swipeUpBackspaceBadge = if (backspaceSwipeUpClearEnabled) tr("清", "Clr", "清") else tr("撤", "Undo", "撤"),
+                    onEnterOrNewline = onEnterOrNewline,
+                    onReturnToMain = {
+                        activeLayer = QwertyKeyboardLayer.MAIN
+                        isMoreSymbols = false
+                    },
+                    onSwitchToHorizontalSymbols = {
+                        activeLayer = QwertyKeyboardLayer.SYMBOL_HORIZONTAL
+                        isMoreSymbols = false
+                        prevPreferredNineGrid = false
+                        onPreferredNineGridChanged(false)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+            } else {
             // Main Key Grid (5-row when Top Number Row is ON, 4-row when OFF or in Symbol Layer)
             Column(
                 modifier = Modifier
@@ -793,12 +863,67 @@ fun BuiltInQwertyKeyboard(
                 }
 
                 // Row 4:
-                // - 6-key default (total = 1.35 + 1.00 + 1.00 + 3.95 + 1.00 + 1.70 = 10.00f)
-                // - 5-key codetable bottom row (total = 1.40 + 1.40 + 4.10 + 1.40 + 1.70 = 10.00f)
-                val w123 = if (fiveKeyBottomRow) 1.40f else 1.35f
-                val wComma = if (fiveKeyBottomRow) 1.40f else 1.00f
-                val wSpace = if (fiveKeyBottomRow) 4.10f else 3.95f
-                val wPeriod = if (fiveKeyBottomRow) 1.40f else 1.00f
+                // - 6-key default & horizontal symbol layer (total = 1.35 + 1.00 + 1.00 + 3.95 + 1.00 + 1.70 = 10.00f)
+                // - 5-key codetable bottom row in MAIN (total = 1.40 + 1.40 + 4.10 + 1.40 + 1.70 = 10.00f)
+                val useFiveKeyWeights = fiveKeyBottomRow && !isHorizontalSymbolLayer
+                val w123 = if (useFiveKeyWeights) 1.40f else 1.35f
+                val wComma = if (useFiveKeyWeights) 1.40f else 1.00f
+                val wSpace = if (useFiveKeyWeights) 4.10f else 3.95f
+                val wPeriod = if (useFiveKeyWeights) 1.40f else 1.00f
+
+                @Composable
+                fun RowLanguageToggleKey(slotModifier: Modifier) {
+                    val langInteraction = remember { MutableInteractionSource() }
+                    val langPressed by langInteraction.collectIsPressedAsState()
+                    LaunchedEffect(langInteraction) {
+                        langInteraction.interactions.collect { interaction ->
+                            if (interaction is PressInteraction.Press) {
+                                keyFeedback.onTouchFeedback(HapticTier.FUNCTION_KEY, hostView, KeySoundType.STANDARD, true)
+                            }
+                        }
+                    }
+                    val effectiveChinese = isFlypyChineseMode && !isSymbolLayer
+                    Box(
+                        modifier = slotModifier
+                            .combinedClickable(
+                                interactionSource = langInteraction,
+                                indication = null,
+                                onClick = onToggleFlypyLanguageMode,
+                                onLongClick = onSwitchSystemIme
+                            )
+                            .padding(horizontal = KEY_CELL_HPAD, vertical = rowVPad)
+                    ) {
+                        TactileKeycapSurface(
+                            isPressed = langPressed,
+                            cornerRadius = FUNC_KEY_CORNER,
+                            faceColor = if (langPressed) palette.keyBorder else palette.keyCapSecondaryBg,
+                            borderColor = palette.keyBorder.copy(alpha = 0.65f),
+                            shadowColor = palette.keyShadow
+                        ) {
+                            Text(
+                                text = if (effectiveChinese) "中" else "EN",
+                                color = palette.keyTextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .offset(x = (-2).dp, y = (-1).dp)
+                            )
+                            Text(
+                                text = if (effectiveChinese) "英" else "中",
+                                color = palette.keyTextMuted.copy(alpha = 0.62f),
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(bottom = 2.dp, end = 4.dp)
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -806,82 +931,90 @@ fun BuiltInQwertyKeyboard(
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     QwertySymbolEmojiKey(
-                        label = if (isSymbolLayer) "ABC" else "123",
+                        label = if (isHorizontalSymbolLayer) tr("返回", "ABC", "返回") else "123",
                         topBadge = "↑☺",
                         verticalCellPad = rowVPad,
                         modifier = Modifier
                             .weight(w123)
                             .fillMaxHeight(),
                         onTap = {
-                            if (!isSymbolLayer && hasActiveFlypyComposing) {
-                                onFlushComposingBeforeLayerSwitch()
+                            if (activeLayer == QwertyKeyboardLayer.MAIN) {
+                                if (hasActiveFlypyComposing) {
+                                    onFlushComposingBeforeLayerSwitch()
+                                }
+                                isMoreSymbols = false
+                                activeLayer = NineGridErgonomicsPolicy.resolveLayerOnTapBottomLeft123(
+                                    currentLayer = activeLayer,
+                                    preferredNineGridNumberPad = preferredNineGridNumberPad
+                                )
+                            } else {
+                                activeLayer = QwertyKeyboardLayer.MAIN
+                                isMoreSymbols = false
                             }
-                            isSymbolLayer = !isSymbolLayer
-                            isMoreSymbols = false
                         },
                         onOpenEmoji = {
                             if (hasActiveFlypyComposing) {
                                 onFlushComposingBeforeLayerSwitch()
                             }
-                            isSymbolLayer = false
+                            activeLayer = QwertyKeyboardLayer.MAIN
                             isMoreSymbols = false
                             onOpenExpressionPanel(ExpressionTab.EMOJI)
                         }
                     )
 
-                    if (!fiveKeyBottomRow) {
-                        // [中/英] Language Toggle Key: tap = toggle 中文 <-> EN, long-press = system IME picker
-                        val langInteraction = remember { MutableInteractionSource() }
-                        val langPressed by langInteraction.collectIsPressedAsState()
-                        LaunchedEffect(langInteraction) {
-                            langInteraction.interactions.collect { interaction ->
+                    if (isHorizontalSymbolLayer) {
+                        // Slot 2 in Horizontal Symbol Layer: replaces the dead locked EN/中 key with 1-tap `九宫` (`9-Pad`)
+                        val nineGridSwitchLabel = tr("九宫", "9-Pad", "九宮")
+                        val nineGridInteraction = remember { MutableInteractionSource() }
+                        val nineGridPressed by nineGridInteraction.collectIsPressedAsState()
+                        LaunchedEffect(nineGridInteraction) {
+                            nineGridInteraction.interactions.collect { interaction ->
                                 if (interaction is PressInteraction.Press) {
-                                    keyFeedback.onTouchFeedback(HapticTier.FUNCTION_KEY, hostView, KeySoundType.STANDARD, true)
+                                    keyFeedback.onTouchFeedback(HapticTier.FUNCTION_KEY, hostView, KeySoundType.STANDARD, false)
                                 }
                             }
                         }
-                        val effectiveChinese = isFlypyChineseMode && !isSymbolLayer
                         Box(
                             modifier = Modifier
                                 .weight(1.00f)
                                 .fillMaxHeight()
-                                .combinedClickable(
-                                    interactionSource = langInteraction,
+                                .clickable(
+                                    interactionSource = nineGridInteraction,
                                     indication = null,
-                                    onClick = onToggleFlypyLanguageMode,
-                                    onLongClick = onSwitchSystemIme
+                                    onClick = {
+                                        isMoreSymbols = false
+                                        activeLayer = QwertyKeyboardLayer.NUMBER_NINE_GRID
+                                        prevPreferredNineGrid = true
+                                        onPreferredNineGridChanged(true)
+                                    }
                                 )
                                 .padding(horizontal = KEY_CELL_HPAD, vertical = rowVPad)
                         ) {
                             TactileKeycapSurface(
-                                isPressed = langPressed,
+                                isPressed = nineGridPressed,
                                 cornerRadius = FUNC_KEY_CORNER,
-                                faceColor = if (langPressed) palette.keyBorder else palette.keyCapSecondaryBg,
+                                faceColor = if (nineGridPressed) palette.keyBorder else palette.keyCapSecondaryBg,
                                 borderColor = palette.keyBorder.copy(alpha = 0.65f),
                                 shadowColor = palette.keyShadow
                             ) {
                                 Text(
-                                    text = if (effectiveChinese) "中" else "EN",
+                                    text = nineGridSwitchLabel,
                                     color = palette.keyTextPrimary,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .offset(x = (-2).dp, y = (-1).dp)
-                                )
-                                Text(
-                                    text = if (effectiveChinese) "英" else "中",
-                                    color = palette.keyTextMuted.copy(alpha = 0.62f),
-                                    fontSize = 8.5.sp,
+                                    fontSize = ((if (appLang == AppLang.EN) 11.2f else 12.5f) * metrics.keyFontScale).sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(bottom = 2.dp, end = 4.dp)
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    modifier = Modifier.align(Alignment.Center)
                                 )
                             }
                         }
+                    } else if (!fiveKeyBottomRow && languageKeyAlignment == LanguageKeyAlignment.LEFT_ALIGNED) {
+                        RowLanguageToggleKey(
+                            slotModifier = Modifier
+                                .weight(1.00f)
+                                .fillMaxHeight()
+                        )
                     }
 
                     val showSecondBadge = hasActiveFlypyComposing && commaPeriodQuickSelect && flypyCandidateCount >= 2
@@ -982,6 +1115,14 @@ fun BuiltInQwertyKeyboard(
                         }
                     )
 
+                    if (!isHorizontalSymbolLayer && !fiveKeyBottomRow && languageKeyAlignment == LanguageKeyAlignment.RIGHT_ALIGNED) {
+                        RowLanguageToggleKey(
+                            slotModifier = Modifier
+                                .weight(1.00f)
+                                .fillMaxHeight()
+                        )
+                    }
+
                     // Adaptive Enter / Action Key (commits raw code when composing in Flypy!)
                     val isPrimaryAction = !hasActiveFlypyComposing && enterActionInfo.performEditorActionId != null
                     val enterInteraction = remember { MutableInteractionSource() }
@@ -1061,6 +1202,7 @@ fun BuiltInQwertyKeyboard(
                         }
                     }
                 }
+            }
             }
 
             // Unified 6.dp bottom anti-mistouch margin for both 4-row (252.dp) and 5-row (294.dp) modes,

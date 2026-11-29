@@ -391,6 +391,9 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                     isFlypyCandidateSheetExpanded = false,
                     predictionCandidates = emptyList(),
                     aiCompletionSuggestion = null,
+                    isNumberLayerActive = false,
+                    isNineGridNumberPadActive = false,
+                    externalNineGridOverride = null,
                     activeHeightLevel = latestHeightLevel,
                     activeHeightMode = latestHeightMode,
                     activeLiftLevel = latestLiftLevel,
@@ -450,7 +453,10 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
         _imeState.update {
             it.copy(
                 isT9QuickPunctuationOpen = false,
-                activeT9CycleSymbol = null
+                activeT9CycleSymbol = null,
+                isNumberLayerActive = false,
+                isNineGridNumberPadActive = false,
+                externalNineGridOverride = null
             )
         }
         super.onFinishInputView(finishingInput)
@@ -758,7 +764,10 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 englishSuggestionReplaceLength = 0,
                 isFlypyCandidateSheetExpanded = false,
                 predictionCandidates = emptyList(),
-                aiCompletionSuggestion = null
+                aiCompletionSuggestion = null,
+                isNumberLayerActive = false,
+                isNineGridNumberPadActive = false,
+                externalNineGridOverride = null
             )
         }
     }
@@ -952,6 +961,28 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 performKeyFeedback(strong = false)
                 inlineAutofillController.dismissCurrentSuggestions()
             }
+            is ImeUiAction.UpdateNumberLayerState -> {
+                _imeState.update {
+                    it.copy(
+                        isNumberLayerActive = action.isNumberLayer,
+                        isNineGridNumberPadActive = action.isNineGrid,
+                        externalNineGridOverride = null
+                    )
+                }
+            }
+            is ImeUiAction.SelectPreferredNineGrid -> {
+                repository.updateSettings { it.copy(preferredQwertyNineGridNumberPad = action.preferNineGrid) }
+            }
+            is ImeUiAction.SelectTopBarNineGrid -> {
+                performKeyFeedback(strong = false)
+                repository.updateSettings { it.copy(preferredQwertyNineGridNumberPad = action.wantNineGrid) }
+                _imeState.update {
+                    it.copy(
+                        isNineGridNumberPadActive = action.wantNineGrid,
+                        externalNineGridOverride = action.wantNineGrid
+                    )
+                }
+            }
             ImeUiAction.ClearFlypyComposing -> typingController.clearFlypyComposing()
             ImeUiAction.FlushFlypyComposing -> typingController.flushFlypyComposing()
             ImeUiAction.ToggleFlypyCandidateSheet -> typingController.toggleFlypyCandidateSheet()
@@ -1031,7 +1062,10 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 flypyComposingCode = "",
                 preeditDisplay = "",
                 flypyCandidates = emptyList(),
-                isFlypyCandidateSheetExpanded = false
+                isFlypyCandidateSheetExpanded = false,
+                isNumberLayerActive = false,
+                isNineGridNumberPadActive = false,
+                externalNineGridOverride = null
             )
         }
     }
