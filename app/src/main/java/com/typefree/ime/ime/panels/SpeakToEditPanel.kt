@@ -37,7 +37,6 @@ import com.typefree.ime.ime.ImeUiState
 import com.typefree.ime.ime.LocalKeyboardMetrics
 import com.typefree.ime.ime.QuickEditChip
 import com.typefree.ime.ime.VoicePhase
-import com.typefree.ime.ime.chrome.BottomCornerUtilityIcons
 import com.typefree.ime.ime.chrome.ErrorContextBanner
 import com.typefree.ime.ime.chrome.SubPanelHeaderBridgeBar
 import com.typefree.ime.ime.chrome.SubPanelVoiceTriggerRow
@@ -76,7 +75,7 @@ fun SpeakToEditPanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = (28f * s).dp),
+                .padding(bottom = (2f * s).dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Header: Brand Logo + `TypeFree · 语音编辑` + Top-Right Direct QWERTY / Clipboard / `×`
@@ -246,12 +245,5 @@ fun SpeakToEditPanel(
                 onCancelRecording = onCancelRecording
             )
         }
-
-        BottomCornerUtilityIcons(
-            onHideKeyboard = onHideKeyboard,
-            onSwitchKeyboard = onSwitchKeyboard,
-            onShowImePicker = onShowImePicker,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 }

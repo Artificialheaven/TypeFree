@@ -62,7 +62,6 @@ import com.typefree.ime.ime.KeyboardTabMode
 import com.typefree.ime.ime.LiveWriteUiStatus
 import com.typefree.ime.ime.LocalKeyboardMetrics
 import com.typefree.ime.ime.VoicePhase
-import com.typefree.ime.ime.chrome.BottomCornerUtilityIcons
 import com.typefree.ime.ime.chrome.CircleFloatingKey
 import com.typefree.ime.ime.chrome.RepeatingCircleBackspaceKey
 import com.typefree.ime.ime.chrome.SymmetricalSevenBarWaveform
@@ -440,7 +439,7 @@ fun VoiceMainPanel(
                     onInsertPairedSymbol = onInsertPairedSymbol,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(bottom = (76f * s).dp, end = (52f * s).dp)
+                        .padding(bottom = (54f * s).dp, end = (52f * s).dp)
                 )
             }
 
@@ -448,7 +447,7 @@ fun VoiceMainPanel(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(bottom = (26f * s).dp)
+                    .padding(bottom = (4f * s).dp)
             ) {
                 CircleFloatingKey(
                     size = (44f * s).dp,
@@ -471,7 +470,7 @@ fun VoiceMainPanel(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = (26f * s).dp)
+                    .padding(bottom = (4f * s).dp)
                     .size(width = (104f * s).dp, height = (42f * s).dp)
                     .scale(if (enterPressed) 0.95f else 1f)
                     .clip(RoundedCornerShape((21f * s).dp))
@@ -497,7 +496,7 @@ fun VoiceMainPanel(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = (26f * s).dp),
+                    .padding(bottom = (4f * s).dp),
                 verticalArrangement = Arrangement.spacedBy((6f * s).dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -526,14 +525,6 @@ fun VoiceMainPanel(
                 }
             }
         }
-
-        // 4. Bottom Corner Utility Row (`ChevronDown` left, `KeyboardGrid` right)
-        BottomCornerUtilityIcons(
-            onHideKeyboard = onHideKeyboard,
-            onSwitchKeyboard = onSwitchKeyboard,
-            onShowImePicker = onShowImePicker,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 }
 
@@ -680,8 +671,8 @@ fun ArcTranslateFullPanel(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height((82f * s).dp)
-                    .padding(bottom = (26f * s).dp)
+                    .height((60f * s).dp)
+                    .padding(bottom = (4f * s).dp)
                     .clip(
                         RoundedCornerShape(
                             topStart = (44f * s).dp,
@@ -725,13 +716,6 @@ fun ArcTranslateFullPanel(
                 )
             }
         }
-
-        BottomCornerUtilityIcons(
-            onHideKeyboard = onHideKeyboard,
-            onSwitchKeyboard = onSwitchKeyboard,
-            onShowImePicker = onSwitchKeyboard,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 }
 

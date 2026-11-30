@@ -406,6 +406,29 @@ class SherpaOnnxModelFileResolverTest {
         assertTrue(LocalInferenceEngineRegistry.isSlmEngineAvailable)
     }
 
+    @Test
+    fun `public main source tree never leaks 2B LoRA URL and flavor classpath matches IS_COMMERCIAL_BUILD`() {
+        val mainJavaDir = listOf(File("src/main/java"), File("app/src/main/java")).firstOrNull { it.isDirectory }
+        assertNotNull("Expected src/main/java directory", mainJavaDir)
+        val leakedFiles = mainJavaDir!!.walkTopDown().filter { f ->
+            f.isFile && f.extension == "kt" && (
+                f.name == "ProLocalAiRegistrar.kt" ||
+                    f.readText(Charsets.UTF_8).contains("typefree_slm_2b_v3-lora.gguf")
+                )
+        }.toList()
+        assertTrue("app/src/main/java must never contain ProLocalAiRegistrar or 2B LoRA URL: $leakedFiles", leakedFiles.isEmpty())
+
+        LocalInferenceEngineRegistry.resetDefaults()
+        LocalInferenceEngineBootstrap.resetForTesting()
+        LocalInferenceEngineBootstrap.initializeInternal(
+            context = null,
+            isAndroidRuntime = true
+        )
+        assertTrue(LocalInferenceEngineRegistry.hasDownloadableSlmSource(com.typefree.core.offline.OfflineModelCatalog.ID_SLM_CORE_0_8B))
+        assertFalse(LocalInferenceEngineBootstrap.isProRegistrarLoaded)
+        assertFalse(LocalInferenceEngineRegistry.hasDownloadableSlmSource(com.typefree.core.offline.OfflineModelCatalog.ID_SLM_PLUS_2B))
+    }
+
     object FakeProRegistrar {
         @Volatile
         var invoked: Boolean = false

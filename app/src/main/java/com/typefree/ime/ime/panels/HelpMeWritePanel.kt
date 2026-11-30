@@ -38,7 +38,6 @@ import com.typefree.ime.ime.ImeUiAction
 import com.typefree.ime.ime.ImeUiState
 import com.typefree.ime.ime.LocalKeyboardMetrics
 import com.typefree.ime.ime.VoicePhase
-import com.typefree.ime.ime.chrome.BottomCornerUtilityIcons
 import com.typefree.ime.ime.chrome.ErrorContextBanner
 import com.typefree.ime.ime.chrome.SubPanelHeaderBridgeBar
 import com.typefree.ime.ime.chrome.SubPanelVoiceTriggerRow
@@ -311,7 +310,7 @@ fun HelpMeWritePanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = (28f * s).dp),
+                .padding(bottom = (4f * s).dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Header: Top-Left `Help me write · 帮我写` + 微标 + Top-Right Bridge
@@ -576,12 +575,5 @@ fun HelpMeWritePanel(
                 onCancelRecording = onCancelRecording
             )
         }
-
-        BottomCornerUtilityIcons(
-            onHideKeyboard = onHideKeyboard,
-            onSwitchKeyboard = onSwitchKeyboard,
-            onShowImePicker = onShowImePicker,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 }

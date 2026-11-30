@@ -534,63 +534,6 @@ fun RepeatingCircleBackspaceKey(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun BottomCornerUtilityIcons(
-    onHideKeyboard: () -> Unit,
-    onSwitchKeyboard: () -> Unit,
-    onShowImePicker: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalTypeFreeKeyboardPalette.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(26.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Bottom-Left: Dismiss Keyboard (`TypeFreeIcons.ChevronDown` -> `requestHideSelf(0)`)
-        Box(
-            modifier = Modifier
-                .size(width = 38.dp, height = 26.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onHideKeyboard),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Icon(
-                imageVector = TypeFreeIcons.ChevronDown,
-                contentDescription = "收起键盘",
-                tint = palette.keyTextPrimary.copy(alpha = 0.78f),
-                modifier = Modifier
-                    .padding(start = 6.dp)
-                    .size(18.dp)
-            )
-        }
-
-        // Bottom-Right: Switch IME / System IME Picker (`TypeFreeIcons.KeyboardGrid`)
-        Box(
-            modifier = Modifier
-                .size(width = 38.dp, height = 26.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .combinedClickable(
-                    onClick = onSwitchKeyboard,
-                    onLongClick = onShowImePicker
-                ),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            Icon(
-                imageVector = TypeFreeIcons.KeyboardGrid,
-                contentDescription = "切换输入法",
-                tint = palette.keyTextPrimary.copy(alpha = 0.78f),
-                modifier = Modifier
-                    .padding(end = 6.dp)
-                    .size(18.dp)
-            )
-        }
-    }
-}
-
 @Composable
 fun ErrorContextBanner(
     error: VoicePhase.Error,

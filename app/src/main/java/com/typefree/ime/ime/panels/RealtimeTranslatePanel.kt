@@ -41,7 +41,6 @@ import com.typefree.ime.ime.ImeLogic
 import com.typefree.ime.ime.ImeUiState
 import com.typefree.ime.ime.LocalKeyboardMetrics
 import com.typefree.ime.ime.VoicePhase
-import com.typefree.ime.ime.chrome.BottomCornerUtilityIcons
 import com.typefree.ime.ime.chrome.CircleFloatingKey
 import com.typefree.ime.ime.chrome.RepeatingCircleBackspaceKey
 import com.typefree.ime.ime.chrome.SymmetricalSevenBarWaveform
@@ -83,7 +82,7 @@ fun RealtimeTranslatePanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = (28f * s).dp),
+                .padding(bottom = (2f * s).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -273,12 +272,5 @@ fun RealtimeTranslatePanel(
                 )
             }
         }
-
-        BottomCornerUtilityIcons(
-            onHideKeyboard = onHideKeyboard,
-            onSwitchKeyboard = onSwitchKeyboard,
-            onShowImePicker = onShowImePicker,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 }

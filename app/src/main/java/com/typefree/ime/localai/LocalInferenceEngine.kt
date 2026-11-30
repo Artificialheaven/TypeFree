@@ -2,6 +2,8 @@ package com.typefree.ime.localai
 
 import android.content.Context
 import android.os.Build
+import com.typefree.core.offline.OfflineModelCatalog
+import com.typefree.pro.localai.LlamaCppLocalSlmEngine
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -413,6 +415,28 @@ object LocalInferenceEngineBootstrap {
             LocalAiLog.i("LocalInferenceEngineBootstrap registered SherpaOnnxLocalAsrEngine")
         } else {
             isSherpaAsrRegistered = false
+        }
+
+        if (isAndroidRuntime && isClassPresent("com.typefree.pro.localai.LlamaCppLocalSlmEngine", classLoader)) {
+            LocalInferenceEngineRegistry.registerSlmFactory(available = true) {
+                LlamaCppLocalSlmEngine()
+            }
+            LocalInferenceEngineRegistry.registerSlmDownloadSource(
+                modelId = OfflineModelCatalog.ID_SLM_CORE_0_8B,
+                source = SlmDownloadSource(
+                    baseUrl = "https://modelscope.cn/models/unsloth/Qwen3.5-0.8B-GGUF/resolve/master/Qwen3.5-0.8B-Q4_K_M.gguf",
+                    baseMirrorUrls = listOf(
+                        "https://hf-mirror.com/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
+                        "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf"
+                    ),
+                    baseSizeBytes = 532_517_120L,
+                    baseExpectedSha256 = "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+                    loraUrl = "https://typefree.xuezhao.space/downloads/models/typefree_slm_0_8b_v3-lora.gguf",
+                    loraSizeBytes = 12_793_440L,
+                    loraExpectedSha256 = "d4af48a389b25057ad69830142e1275f6ce87aeba861b1560108085e8d94f0cf"
+                )
+            )
+            LocalAiLog.i("LocalInferenceEngineBootstrap registered baseline 0.8B LlamaCppLocalSlmEngine")
         }
 
         isProRegistrarLoaded = tryInvokeProRegistrar(context, proRegistrarClassName, classLoader)
