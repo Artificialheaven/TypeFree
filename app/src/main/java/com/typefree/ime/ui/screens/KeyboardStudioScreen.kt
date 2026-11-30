@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -3194,6 +3195,53 @@ private fun KeyboardDictionaryPane(
     var showRimeImportDialog by remember { mutableStateOf(false) }
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
 
+    val pinyinUserDictPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val fileName = runCatching {
+                        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                            val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null
+                        }
+                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "custom_pinyin.dict.yaml"
+
+                    val (stem, deployed) = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            rimeDataManager.importPinyinUserDict(fileName, stream, settings.inputScheme)
+                        } ?: throw IllegalArgumentException(
+                            AppStrings.pick(appLang, "无法读取所选词库文件", "Cannot read selected file", "無法讀取所選詞庫檔案")
+                        )
+                    }
+                    val count = (deployed as? RimeDeploymentState.Ready)?.wordCount ?: 0
+                    Toast.makeText(
+                        context,
+                        AppStrings.pick(
+                            appLang,
+                            "✓ 已挂载自定义拼音词库「$stem」（全拼/双拼/九键通用，共 $count 词条）",
+                            "✓ Mounted custom Pinyin dict \"$stem\" ($count total entries)",
+                            "✓ 已掛載自訂拼音詞庫「$stem」（全拼/雙拼/九鍵通用，共 $count 詞條）"
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        context,
+                        AppStrings.pick(
+                            appLang,
+                            "导入拼音词库失败: ${e.message ?: "格式错误"}",
+                            "Failed to import Pinyin dict: ${e.message ?: "Invalid format"}",
+                            "匯入拼音詞庫失敗: ${e.message ?: "格式錯誤"}"
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
     val rimeZipPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -3296,6 +3344,53 @@ private fun KeyboardDictionaryPane(
                         value = SetupStatsHelper.formatCharCount(allSnapshot.snippetSavedChars, appLang),
                         unit = tr("字", "chars", "字"),
                         modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // AI 词库格式转换 GitHub Skill 快捷入口卡（支持 .scel / Excel / TXT / 桌面 Rime 自动转换）
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = ContinuousRoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = TypeFreeEmerald.copy(alpha = 0.08f)),
+            border = BorderStroke(1.dp, TypeFreeEmerald.copy(alpha = 0.42f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = tr("✨ 有搜狗 .scel、专业术语表或自整理词表？", "✨ Have a .scel, CSV, or Custom Word List?", "✨ 有搜狗 .scel、專業術語表或自整理詞表？"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = tr(
+                        "一键复制官方 GitHub Skill 指令发给 Claude / Cursor / 豆包 / DeepSeek，自动把任意格式词表转成 TypeFree 标准拼音词库、形码扩展词库或 AI 语音热词。",
+                        "Copy the GitHub Skill prompt into Claude, Cursor, ChatGPT or DeepSeek to convert any word list into a verified TypeFree Pinyin dict, codetable sub-dict, or AI voice hotwords.",
+                        "一鍵複製官方 GitHub Skill 指令發給 Claude / Cursor / 豆包 / DeepSeek，自動把任意格式詞表轉成 TypeFree 標準拼音詞庫、形碼擴充詞庫或 AI 語音熱詞。"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 18.sp
+                )
+                Button(
+                    onClick = {
+                        com.typefree.ime.theme.ThemeAiSkillPromptBuilder.copyDictPromptToClipboard(context, appLang)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TypeFreeEmerald, contentColor = Color(0xFF042F2E)),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = tr("📋 一键复制 AI 词库转换指令 (GitHub Skill)", "📋 Copy AI Dict Converter Prompt (GitHub Skill)", "📋 一鍵複製 AI 詞庫轉換指令 (GitHub Skill)"),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
                     )
                 }
             }
@@ -3640,6 +3735,27 @@ private fun KeyboardDictionaryPane(
                             },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            pinyinUserDictPickerLauncher.launch(arrayOf("*/*"))
+                        },
+                        enabled = !isDeployingRime,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = tr(
+                                "📥 导入自定义拼音词库 (.dict.yaml / .tsv / .txt · 全拼/双拼/九键通用)",
+                                "📥 Import Custom Pinyin Dict (.dict.yaml / .tsv / .txt)",
+                                "📥 匯入自訂拼音詞庫 (.dict.yaml / .tsv / .txt · 全拼/雙拼/九鍵通用)"
+                            ),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 

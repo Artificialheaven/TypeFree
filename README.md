@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dengxuezhao/TypeFree/releases/latest"><img src="https://img.shields.io/badge/Release-v3.9.4-10B981?style=flat-square&logo=github" alt="Release v3.9.4" /></a>
+  <a href="https://github.com/dengxuezhao/TypeFree/releases/latest"><img src="https://img.shields.io/badge/Release-v3.9.5-10B981?style=flat-square&logo=github" alt="Release v3.9.5" /></a>
   <img src="https://img.shields.io/badge/Engine-librime_1.17.0_+_Lua-0EA5E9?style=flat-square" alt="librime 1.17.0" />
   <img src="https://img.shields.io/badge/Local_AI-sherpa--onnx_+_llama.cpp-F59E0B?style=flat-square" alt="Local AI" />
   <img src="https://img.shields.io/badge/UI-简体中文_%7C_English_%7C_繁體中文-6366F1?style=flat-square" alt="Trilingual UI" />
@@ -47,7 +47,14 @@
 
 ---
 
-## 🆕 v3.9.3 核心升级亮点
+## 🆕 v3.9.5 核心升级亮点
+
+- **📥 全拼 / 双拼 / 九键通用自定义词库直装 & AI 词库转换套件**
+  - 「键盘 → 词库」新增自定义拼音词库导入（支持 `.dict.yaml` / `.tsv` / `.txt` 与 UTF-8/GB18030 自动解码），一键挂载至共享 `cn_dicts/`，在雾凇全拼、九键 T9 与全部 6 种双拼下同步生效；内置一键复制 [`dengxuezhao/typefree-bazaar`](https://github.com/dengxuezhao/typefree-bazaar) 官方词库转换 GitHub Skill，支持将搜狗 `.scel`、CSV/TXT 行业词表或桌面端 Rime 目录自动转为标准格式。
+- **🎨 外观与 2D 配列离线二维码直装（官方完整版内置 & 创作者仓库开源）**
+  - 官方完整版新增零服务器无损离线二维码（`TF2:` / `TFL2:`）扫码直装、剪贴板自动识别试戴、轻量折叠沙盒与《王国之泪 · 佐纳乌秘石》等 10 套客制化机械轴皮肤；创作者 CLI（`tf-theme` / `tf-dict`）与定制指南在 [`dengxuezhao/typefree-bazaar`](https://github.com/dengxuezhao/typefree-bazaar) 完全开源。
+
+### v3.9.3 ~ v3.9.4 亮点回顾
 
 - **😊 拼音 / 双拼 Emoji 智能提示 & 827 主流表情面板**
   - 全拼、九键与 6 种双拼在中文拼写中和上屏后联想栏自动提示匹配 Emoji（基于 7,682 条简繁中文 Unicode CLDR + 聊天词表，支持连点连发、肤色偏好记忆、Rime 分步选词前缀保护与否定前缀防误触；形码/自定义方案与密码/网址/邮箱框零打扰）；内置 Emoji 面板扩充至 827 个主流表情并新增旅行分类。

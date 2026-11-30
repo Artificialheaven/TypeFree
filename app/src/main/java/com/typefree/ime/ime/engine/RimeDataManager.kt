@@ -1114,6 +1114,12 @@ class RimeDataManager(
         if (File(cnDicts, "ext.dict.yaml").isFile) tables.add("cn_dicts/ext")
         if (File(cnDicts, "tencent.dict.yaml").isFile) tables.add("cn_dicts/tencent")
         if (File(cnDicts, "others.dict.yaml").isFile) tables.add("cn_dicts/others")
+        cnDicts.listFiles().orEmpty()
+            .filter { it.isFile && it.name.startsWith("user_") && it.name.endsWith(".dict.yaml") }
+            .sortedBy { it.name }
+            .forEach { f ->
+                tables.add("cn_dicts/${f.name.removeSuffix(".dict.yaml")}")
+            }
         if (tables.isEmpty()) {
             tables.add("cn_dicts/8105")
             tables.add("cn_dicts/base")
@@ -1477,6 +1483,40 @@ class RimeDataManager(
         )
         reloadActiveEnhancedSchemaSync(targetId)
         descriptor
+    }
+
+    fun listPinyinUserDicts(): List<String> {
+        val cnDicts = File(sharedDir, "cn_dicts")
+        if (!cnDicts.isDirectory) return emptyList()
+        return cnDicts.listFiles().orEmpty()
+            .filter { it.isFile && it.name.startsWith("user_") && it.name.endsWith(".dict.yaml") }
+            .sortedBy { it.name }
+            .map { it.name.removePrefix("user_").removeSuffix(".dict.yaml") }
+    }
+
+    suspend fun importPinyinUserDict(
+        sourceFileName: String,
+        inputStream: InputStream,
+        currentScheme: InputScheme = InputScheme.RIME_PINYIN
+    ): Pair<String, RimeDeploymentState> = withContext(Dispatchers.IO) {
+        synchronized(deployLock) {
+            sharedDir.mkdirs()
+            userDir.mkdirs()
+            extractBuiltInAssetsIfNeeded(forceOverwrite = false)
+            val (stem, normalizedContent) = SubDictToggleManager.normalizeDictOrTsvToRimeYaml(
+                sourceFileName = sourceFileName,
+                contentStream = inputStream,
+                targetDictNamePrefix = "cn_dicts/user_"
+            )
+            val cnDicts = File(sharedDir, "cn_dicts").apply { mkdirs() }
+            val outFile = File(cnDicts, "user_$stem.dict.yaml")
+            outFile.writeText(normalizedContent, Charsets.UTF_8)
+            syncRimeIceDictYaml()
+            invalidateCompiledTableFiles()
+            val deployed = deployDefaultSync(currentScheme)
+            _metadataVersion.value++
+            stem to deployed
+        }
     }
 
     fun reloadActiveEnhancedSchemaSync(schemaId: String = activeSchemaProfile.schemaId): RimeDeploymentState {

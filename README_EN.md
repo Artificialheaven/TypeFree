@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dengxuezhao/TypeFree/releases/latest"><img src="https://img.shields.io/badge/Release-v3.9.4-10B981?style=flat-square&logo=github" alt="Release v3.9.4" /></a>
+  <a href="https://github.com/dengxuezhao/TypeFree/releases/latest"><img src="https://img.shields.io/badge/Release-v3.9.5-10B981?style=flat-square&logo=github" alt="Release v3.9.5" /></a>
   <img src="https://img.shields.io/badge/Engine-librime_1.17.0_+_Lua-0EA5E9?style=flat-square" alt="librime 1.17.0" />
   <img src="https://img.shields.io/badge/Local_AI-sherpa--onnx_+_llama.cpp-F59E0B?style=flat-square" alt="Local AI" />
   <img src="https://img.shields.io/badge/UI-简体中文_%7C_English_%7C_繁體中文-6366F1?style=flat-square" alt="Trilingual UI" />
@@ -46,7 +46,14 @@ Most mobile keyboards force an unnecessary trade-off between **fast, private typ
 
 ---
 
-## 🆕 What's New in v3.9.3
+## 🆕 What's New in v3.9.5
+
+- **📥 Shared Custom Pinyin Dictionary Importer & AI Converter Skill**
+  - Import custom `.dict.yaml`, `.tsv`, or `.txt` word lists directly under **Keyboard → Lexicons** (auto UTF-8/GB18030 decoding) so personal and domain terms work immediately across Full Pinyin, T9, and all 6 Shuangpin layouts; includes a 1-tap GitHub Skill prompt for [`dengxuezhao/typefree-bazaar`](https://github.com/dengxuezhao/typefree-bazaar) (`tf-dict`) to convert `.scel`, CSV/TXT glossaries, or desktop Rime folders.
+- **🎨 Lossless Offline QR Theme & 2D Layout Bazaar (Official Full Edition + Open Creator Kit)**
+  - Official Full Edition adds serverless lossless `TF2:` / `TFL2:` QR scanning, clipboard auto-detection, compact collapsible sandbox, and 10 custom mechanical-switch themes including *Tears of the Kingdom: Zonai Secret Stone*; open-source `tf-theme` / `tf-dict` CLIs and guides are published at [`dengxuezhao/typefree-bazaar`](https://github.com/dengxuezhao/typefree-bazaar).
+
+### Earlier in v3.9.3 – v3.9.4
 
 - **😊 Pinyin & Shuangpin Emoji Suggestions + 827-Emoji Panel**
   - Built-in 7,682-entry Simplified & Traditional Chinese offline Emoji lexicon (Unicode CLDR + curated daily chat phrases) powering both composing candidates and post-commit prediction bars on Full Pinyin, T9, and all 6 Shuangpin layouts (multi-tap consecutive emojis, skin-tone memory, Rime multi-step prefix guard, negation guard; strictly inactive on shape codetables/custom schemas and password/URI/email fields). Expression panel expanded from 187 to **827 mainstream emojis** with a new Travel category.

@@ -130,37 +130,12 @@ class SubDictToggleManager(
         contentStream: InputStream,
         schemaId: String = "flypy"
     ): SubDictDescriptor {
-        val baseName = sourceFileName
-            .substringAfterLast('/')
-            .substringAfterLast('\\')
-            .trim()
-        val lower = baseName.lowercase()
-        val (rawStem, isDictYaml) = when {
-            lower.endsWith(".dict.yaml") -> baseName.dropLast(".dict.yaml".length) to true
-            lower.endsWith(".yaml") -> baseName.dropLast(".yaml".length) to true
-            lower.endsWith(".yml") -> baseName.dropLast(".yml".length) to true
-            lower.endsWith(".tsv") -> baseName.dropLast(".tsv".length) to false
-            lower.endsWith(".txt") -> baseName.dropLast(".txt".length) to false
-            else -> throw IllegalArgumentException("不支持的扩展词库格式: $baseName（仅支持 .dict.yaml / .tsv / .txt）")
-        }
-
-        val sanitizedStem = sanitizeFileStem(rawStem)
-        if (sanitizedStem.isEmpty()) {
-            throw IllegalArgumentException("无效的扩展词库文件名: $sourceFileName")
-        }
-
-        val rawText = decodeUtf8OrGb18030(readBoundedBytes(contentStream))
-            .removePrefix("\uFEFF")
-            .replace("\r\n", "\n")
-            .replace('\r', '\n')
-
+        val (sanitizedStem, normalizedContent) = normalizeDictOrTsvToRimeYaml(
+            sourceFileName = sourceFileName,
+            contentStream = contentStream,
+            targetDictNamePrefix = "ext/"
+        )
         val dictName = "ext/$sanitizedStem"
-        val normalizedContent = if (isDictYaml) {
-            normalizeRimeDictYaml(rawText, dictName, baseName)
-        } else {
-            convertTsvToRimeDictYaml(rawText, dictName, baseName)
-        }
-
         val extDir = File(schemaRootDir, "ext")
         extDir.mkdirs()
         val targetFile = File(extDir, "$sanitizedStem.dict.yaml")
@@ -375,5 +350,187 @@ class SubDictToggleManager(
 
     companion object {
         private const val MAX_EXT_DICT_BYTES = 64L * 1024L * 1024L
+
+        fun normalizeDictOrTsvToRimeYaml(
+            sourceFileName: String,
+            contentStream: InputStream,
+            targetDictNamePrefix: String = "ext/"
+        ): Pair<String, String> {
+            val baseName = sourceFileName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .trim()
+            val lower = baseName.lowercase()
+            val (rawStem, isDictYaml) = when {
+                lower.endsWith(".dict.yaml") -> baseName.dropLast(".dict.yaml".length) to true
+                lower.endsWith(".yaml") -> baseName.dropLast(".yaml".length) to true
+                lower.endsWith(".yml") -> baseName.dropLast(".yml".length) to true
+                lower.endsWith(".tsv") -> baseName.dropLast(".tsv".length) to false
+                lower.endsWith(".txt") -> baseName.dropLast(".txt".length) to false
+                else -> throw IllegalArgumentException("不支持的扩展词库格式: $baseName（仅支持 .dict.yaml / .tsv / .txt）")
+            }
+
+            val sanitizedStem = sanitizeStemStatic(rawStem)
+            if (sanitizedStem.isEmpty()) {
+                throw IllegalArgumentException("无效的扩展词库文件名: $sourceFileName")
+            }
+
+            val rawText = decodeUtf8OrGb18030Static(readBoundedBytesStatic(contentStream))
+                .removePrefix("\uFEFF")
+                .replace("\r\n", "\n")
+                .replace('\r', '\n')
+
+            val dictName = "$targetDictNamePrefix$sanitizedStem"
+            val normalizedContent = if (isDictYaml) {
+                normalizeRimeDictYamlStatic(rawText, dictName, baseName)
+            } else {
+                convertTsvToRimeDictYamlStatic(rawText, dictName, baseName)
+            }
+            return sanitizedStem to normalizedContent
+        }
+
+        private fun sanitizeStemStatic(raw: String): String {
+            val replaced = raw.replace(Regex("""[^A-Za-z0-9_\-\u4E00-\u9FFF]"""), "_")
+                .replace(Regex("""_+"""), "_")
+                .trim('_', '-', '.')
+            return replaced.take(64)
+        }
+
+        private fun normalizeRimeDictYamlStatic(rawText: String, dictName: String, fileName: String): String {
+            val lines = rawText.lines()
+            val ellipsisIndex = lines.indexOfFirst { it.trim() == "..." }
+            if (ellipsisIndex < 0) {
+                throw IllegalArgumentException("词库语法错误：$fileName 缺失独立的 `...` 表头结束分隔行")
+            }
+            val headerLines = lines.subList(0, ellipsisIndex).toMutableList()
+            val bodyLines = lines.subList(ellipsisIndex + 1, lines.size)
+
+            val nameIdx = headerLines.indexOfFirst { it.trimStart().startsWith("name:") }
+            if (nameIdx >= 0) {
+                headerLines[nameIdx] = "name: $dictName"
+            } else {
+                val dashIdx = headerLines.indexOfFirst { it.trim() == "---" }
+                if (dashIdx >= 0) {
+                    headerLines.add(dashIdx + 1, "name: $dictName")
+                } else {
+                    headerLines.add(0, "---")
+                    headerLines.add(1, "name: $dictName")
+                }
+            }
+
+            return buildString {
+                headerLines.forEach { appendLine(it) }
+                appendLine("...")
+                bodyLines.forEachIndexed { idx, line ->
+                    if (idx < bodyLines.lastIndex || line.isNotEmpty()) {
+                        appendLine(line)
+                    }
+                }
+            }
+        }
+
+        private fun convertTsvToRimeDictYamlStatic(rawText: String, dictName: String, fileName: String): String {
+            val parsedRows = ArrayList<List<String>>()
+            for (rawLine in rawText.lineSequence()) {
+                val trimmed = rawLine.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+                val cols = rawLine.split('\t').map { it.trim() }
+                if (cols.size >= 2 && cols[0].isNotEmpty() && cols[1].isNotEmpty()) {
+                    parsedRows.add(cols)
+                }
+            }
+            if (parsedRows.isEmpty()) {
+                throw IllegalArgumentException("未检测到有效的制表符词条: $fileName")
+            }
+
+            fun isAsciiCodeToken(token: String): Boolean {
+                return token.isNotEmpty() &&
+                    token.any { it in 'a'..'z' || it in 'A'..'Z' } &&
+                    token.all { it in 'a'..'z' || it in 'A'..'Z' || it == ';' || it == '\'' || it == ' ' }
+            }
+
+            var col0CodeVotes = 0
+            var col1CodeVotes = 0
+            for (cols in parsedRows.take(64)) {
+                val c0 = isAsciiCodeToken(cols[0])
+                val c1 = isAsciiCodeToken(cols[1])
+                if (c0 && !c1) col0CodeVotes++
+                else if (!c0 && c1) col1CodeVotes++
+            }
+            val codeFirst = col0CodeVotes > col1CodeVotes
+
+            val entries = ArrayList<String>(parsedRows.size)
+            for (cols in parsedRows) {
+                if (codeFirst) {
+                    val code = cols[0].lowercase()
+                    if (cols.size == 3 && cols[2].all { it.isDigit() }) {
+                        entries.add("${cols[1]}\t$code\t${cols[2]}")
+                    } else {
+                        for (word in cols.drop(1)) {
+                            if (word.isNotEmpty()) {
+                                entries.add("$word\t$code")
+                            }
+                        }
+                    }
+                } else {
+                    val word = cols[0]
+                    val code = cols[1].lowercase()
+                    if (cols.size >= 3 && cols[2].all { it.isDigit() }) {
+                        entries.add("$word\t$code\t${cols[2]}")
+                    } else {
+                        entries.add("$word\t$code")
+                    }
+                }
+            }
+            if (entries.isEmpty()) {
+                throw IllegalArgumentException("未检测到有效的词条映射: $fileName")
+            }
+
+            return buildString {
+                appendLine("# Rime dictionary - Imported by TypeFree")
+                appendLine("# encoding: utf-8")
+                appendLine("---")
+                appendLine("name: $dictName")
+                appendLine("version: \"1.0\"")
+                appendLine("sort: original")
+                appendLine("use_preset_vocabulary: false")
+                appendLine("...")
+                entries.forEach { appendLine(it) }
+            }
+        }
+
+        private fun readBoundedBytesStatic(stream: InputStream): ByteArray {
+            val buffer = ByteArray(16 * 1024)
+            val out = ByteArrayOutputStream()
+            var total = 0L
+            while (true) {
+                val n = stream.read(buffer)
+                if (n <= 0) break
+                total += n
+                if (total > MAX_EXT_DICT_BYTES) {
+                    throw IllegalArgumentException("扩展词库体积超过 64MB 上限")
+                }
+                out.write(buffer, 0, n)
+            }
+            return out.toByteArray()
+        }
+
+        private fun decodeUtf8OrGb18030Static(bytes: ByteArray): String {
+            if (bytes.size >= 3 &&
+                bytes[0] == 0xEF.toByte() &&
+                bytes[1] == 0xBB.toByte() &&
+                bytes[2] == 0xBF.toByte()
+            ) {
+                return String(bytes, 3, bytes.size - 3, StandardCharsets.UTF_8)
+            }
+            val strictUtf8 = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+            return try {
+                strictUtf8.decode(ByteBuffer.wrap(bytes)).toString()
+            } catch (_: CharacterCodingException) {
+                String(bytes, Charset.forName("GB18030"))
+            }
+        }
     }
 }
