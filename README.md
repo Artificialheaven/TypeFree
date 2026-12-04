@@ -249,3 +249,4 @@ bash scripts/fetch_offline_deps.sh
 
 - **GitHub 反馈与贡献**：欢迎通过 [GitHub Issues](https://github.com/dengxuezhao/TypeFree/issues) 提交缺陷报告与功能建议，或直接发起 Pull Request。
 - **QQ 反馈交流群**：功能建议、日常使用交流或 Bug 反馈，欢迎加入 **TypeFree输入法反馈群**（QQ 群号：`801143863`）。
+- **社区认可与致谢**：本项目认可并支持 [LINUX DO](https://linux.do/) 社区的开源分享精神，感谢社区为独立开发者提供技术交流与开源项目展示平台。

@@ -229,3 +229,4 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 
 - **Issues & PRs**: Bug reports, feature ideas, and pull requests are welcome via [GitHub Issues](https://github.com/dengxuezhao/TypeFree/issues).
 - **Downloads**: Official open-source APK builds are published on [GitHub Releases](https://github.com/dengxuezhao/TypeFree/releases/latest).
+- **Community Acknowledgment**: TypeFree acknowledges and supports the open-source spirit of the [LINUX DO](https://linux.do/) community.
