@@ -280,6 +280,7 @@ object UnifiedProviderCatalog {
                 sttCurr.customBaseUrl.isBlank() &&
                 settings.sttConfig.baseUrl.isNotBlank() &&
                 !settings.sttConfig.baseUrl.startsWith("wss://", ignoreCase = true) &&
+                !settings.sttConfig.baseUrl.startsWith("ws://", ignoreCase = true) &&
                 !isDefaultProviderSttUrl
             ) {
                 settings.sttConfig.baseUrl
@@ -347,13 +348,14 @@ object UnifiedProviderCatalog {
         return when (providerId) {
             ID_GOOGLE -> {
                 val baseUrl = cred.customBaseUrl.ifBlank { specFor(ID_GOOGLE).defaultBaseUrl }
+                val sttBaseUrl = resolveGoogleSttBaseUrl(settings.sttConfig, cred)
                 settings.copy(
                     providerVault = vault,
                     pipelineMode = PipelineMode.DUAL_STAGE,
                     sttConfig = settings.sttConfig.copy(
                         presetId = "gemini_live_ws",
                         protocol = SttProtocol.GEMINI_LIVE_WS,
-                        baseUrl = baseUrl,
+                        baseUrl = sttBaseUrl,
                         apiKey = cred.apiKey,
                         model = "gemini-3.5-transcribe-live"
                     ),
@@ -526,7 +528,7 @@ object UnifiedProviderCatalog {
             ID_GOOGLE -> settings.sttConfig.copy(
                 presetId = "gemini_live_ws",
                 protocol = SttProtocol.GEMINI_LIVE_WS,
-                baseUrl = cred.customBaseUrl.ifBlank { spec.defaultBaseUrl },
+                baseUrl = resolveGoogleSttBaseUrl(settings.sttConfig, cred),
                 apiKey = cred.apiKey,
                 model = spec.defaultSttModel
             )
@@ -647,6 +649,29 @@ object UnifiedProviderCatalog {
         return settings.copy(providerVault = vault, multimodalConfig = nextMm)
     }
 
+    private fun isCustomGoogleWsUrl(rawUrl: String): Boolean {
+        val clean = rawUrl.trim().trimEnd('/')
+        if (!clean.startsWith("wss://", ignoreCase = true) &&
+            !clean.startsWith("ws://", ignoreCase = true)
+        ) {
+            return false
+        }
+        val withoutQuery = clean.substringBefore('?').trimEnd('/')
+        return !withoutQuery.equals(EndpointResolver.DEFAULT_GEMINI_LIVE_WS_URL, ignoreCase = true) &&
+            !withoutQuery.equals("wss://generativelanguage.googleapis.com", ignoreCase = true)
+    }
+
+    private fun resolveGoogleSttBaseUrl(
+        currentStt: SttConfig,
+        cred: ProviderCredential
+    ): String {
+        if (cred.customBaseUrl.isNotBlank()) return cred.customBaseUrl
+        if (inferSttProviderId(currentStt) == ID_GOOGLE && isCustomGoogleWsUrl(currentStt.baseUrl)) {
+            return currentStt.baseUrl
+        }
+        return specFor(ID_GOOGLE).defaultBaseUrl
+    }
+
     private fun syncSttWithVault(
         stt: SttConfig,
         providerId: String,
@@ -659,7 +684,7 @@ object UnifiedProviderCatalog {
             )
             ID_GOOGLE -> stt.copy(
                 apiKey = cred.apiKey,
-                baseUrl = cred.customBaseUrl.ifBlank { specFor(ID_GOOGLE).defaultBaseUrl }
+                baseUrl = resolveGoogleSttBaseUrl(stt, cred)
             )
             ID_DEEPSEEK -> stt.copy(
                 apiKey = cred.apiKey,

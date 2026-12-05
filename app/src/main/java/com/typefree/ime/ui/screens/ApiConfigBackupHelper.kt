@@ -1059,6 +1059,13 @@ object ApiConfigBackupHelper {
                     ?: existingSettings.phraseSuggestionL2Enabled,
                 customKeyGesturesJson = rootObj.optString("customKeyGesturesJson")
                     ?: existingSettings.customKeyGesturesJson,
+                customT9KeyGesturesJson = rootObj.optString("customT9KeyGesturesJson")
+                    ?: existingSettings.customT9KeyGesturesJson,
+                clipboardHidePinnedInAll = rootObj.optBoolean("clipboardHidePinnedInAll")
+                    ?: existingSettings.clipboardHidePinnedInAll,
+                clipboardBottomSymbols = rootObj.optStringArray("clipboardBottomSymbols")
+                    ?.let { com.typefree.ime.data.ClipboardBottomSymbols.sanitizeList(it) }
+                    ?: existingSettings.clipboardBottomSymbols,
                 keycapBadgeMode = mergedKeycapBadgeMode,
                 predictionEnabled = rootObj.optBoolean("predictionEnabled")
                     ?: existingSettings.predictionEnabled,

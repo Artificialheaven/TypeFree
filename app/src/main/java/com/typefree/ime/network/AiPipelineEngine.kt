@@ -32,6 +32,7 @@ import com.typefree.ime.data.SttConfig
 import com.typefree.ime.data.SttProtocol
 import com.typefree.ime.data.ThinkingMode
 import com.typefree.ime.data.ToneStyle
+import com.typefree.ime.diagnostics.ImeDiagnosticLogger
 import com.typefree.ime.data.UnifiedProviderCatalog
 import com.typefree.ime.data.VoiceIntentMode
 import com.typefree.ime.data.stats.TokenUsage
@@ -116,7 +117,8 @@ class AiPipelineEngine(
     private val volcengineAsrClient: StreamingAsrClient = VolcengineSaucAsrClient(httpClient),
     private val geminiLiveAsrClient: StreamingAsrClient = GeminiLiveTranscribeClient(httpClient),
     private val localAiClient: LocalAiServiceClient? = null,
-    private val localModelRegistry: LocalModelRegistry? = null
+    private val localModelRegistry: LocalModelRegistry? = null,
+    private val clockMs: () -> Long = System::currentTimeMillis
 ) {
 
     private val lastPrewarmedByOrigin = ConcurrentHashMap<String, Long>()
@@ -208,8 +210,12 @@ class AiPipelineEngine(
      * Respects [RoutePlan.egressAllowed]: in [OfflineMode.OFFLINE_ONLY], exits immediately
      * without issuing any network requests (including LAN/Ollama endpoints).
      */
-    suspend fun prewarmEndpoints(settings: AppSettings) = withContext(Dispatchers.IO) {
-        val plan = resolveRoutePlan(AiTask.DICTATE, settings)
+    suspend fun prewarmEndpoints(
+        settings: AppSettings,
+        isSecureField: Boolean = false
+    ) = withContext(Dispatchers.IO) {
+        if (isSecureField) return@withContext
+        val plan = resolveRoutePlan(AiTask.DICTATE, settings, isSecureField = isSecureField)
         if (settings.offlineConfig.mode != OfflineMode.OFF) {
             preBindLocalAiIfNeeded(
                 settings = settings,
@@ -222,34 +228,43 @@ class AiPipelineEngine(
         val candidateUrls = buildList {
             when (settings.pipelineMode) {
                 PipelineMode.DUAL_STAGE -> {
-                    if (plan.asr !is AsrRoute.Local) {
+                    if (plan.asr is AsrRoute.Cloud) {
                         val effectiveStt = resolveEffectiveSttConfig(settings)
                         if ((effectiveStt.protocol == SttProtocol.OPENAI_HTTP ||
                                 effectiveStt.protocol == SttProtocol.GEMINI_LIVE_WS) &&
+                            effectiveStt.apiKey.isNotBlank() &&
                             effectiveStt.baseUrl.isNotBlank() &&
                             !isLocalEndpoint(effectiveStt.baseUrl)
                         ) {
                             add(effectiveStt.baseUrl)
                         }
                     }
-                    val effectiveLlm = resolveEffectiveLlmConfig(settings)
-                    if (effectiveLlm.baseUrl.isNotBlank() &&
-                        !isLocalEndpoint(effectiveLlm.baseUrl)
-                    ) {
-                        add(effectiveLlm.baseUrl)
+                    if (plan.text is TextRoute.Cloud) {
+                        val effectiveLlm = resolveEffectiveLlmConfig(settings)
+                        if (effectiveLlm.enabled &&
+                            effectiveLlm.apiKey.isNotBlank() &&
+                            effectiveLlm.baseUrl.isNotBlank() &&
+                            !isLocalEndpoint(effectiveLlm.baseUrl)
+                        ) {
+                            add(effectiveLlm.baseUrl)
+                        }
                     }
                 }
                 PipelineMode.MULTIMODAL_DIRECT -> {
-                    if (settings.multimodalConfig.baseUrl.isNotBlank() &&
-                        !isLocalEndpoint(settings.multimodalConfig.baseUrl)
+                    val mmCfg = settings.multimodalConfig
+                    if (plan.text !is TextRoute.Local &&
+                        plan.text !is TextRoute.Blocked &&
+                        mmCfg.apiKey.isNotBlank() &&
+                        mmCfg.baseUrl.isNotBlank() &&
+                        !isLocalEndpoint(mmCfg.baseUrl)
                     ) {
-                        add(settings.multimodalConfig.baseUrl)
+                        add(mmCfg.baseUrl)
                     }
                 }
             }
         }
 
-        val now = System.currentTimeMillis()
+        val now = clockMs()
         val originsToWarm = candidateUrls
             .mapNotNull { EndpointResolver.extractHttpOrigin(it) }
             .distinct()
@@ -298,24 +313,19 @@ class AiPipelineEngine(
     }
 
     /**
-     * Pre-establishes an idle, ready-to-stream `BidiGenerateContent` WebSocket session when
-     * `GEMINI_LIVE_WS` is active so short 1-2s utterances skip ~800-1100ms of cold setup wait.
-     *
-     * Respects [RoutePlan.egressAllowed] and prefers local `:local_ai` prebind/prewarm when
-     * offline ASR is active.
+     * Pre-binds on-device `:local_ai` ASR when offline ASR is active.
+     * Cloud WebSocket idle pre-warming (`GEMINI_LIVE_WS`) was intentionally removed
+     * to avoid unthrottled reconnect storms, idle radio wakeups, and unnecessary cloud egress.
      */
-    fun prewarmLiveStreamingIfNeeded(settings: AppSettings) {
-        val plan = resolveRoutePlan(AiTask.DICTATE, settings)
+    fun prewarmLiveStreamingIfNeeded(
+        settings: AppSettings,
+        isSecureField: Boolean = false
+    ) {
+        if (isSecureField) return
+        val plan = resolveRoutePlan(AiTask.DICTATE, settings, isSecureField = isSecureField)
         if (plan.asr is AsrRoute.Local) {
             preBindLocalAiIfNeeded(settings, prewarmAsr = true, prewarmSlm = false)
-            return
         }
-        if (!plan.egressAllowed) return
-        if (settings.pipelineMode != PipelineMode.DUAL_STAGE) return
-        val sttCfg = settings.sttConfig
-        if (sttCfg.protocol != SttProtocol.GEMINI_LIVE_WS || sttCfg.apiKey.isBlank()) return
-        val hotwords = PromptBuilder.extractHotwordTerms(settings.dictionary)
-        geminiLiveAsrClient.prewarmSession(sttCfg, hotwords)
     }
 
     fun evictLiveStreamingPrewarm() {
@@ -508,7 +518,8 @@ class AiPipelineEngine(
                             SttProtocol.GEMINI_LIVE_WS -> transcribeGeminiWavWithFastFallback(
                                 wavFile = wavFile,
                                 config = sttCfg,
-                                hotwords = hotwords
+                                hotwords = hotwords,
+                                fallbackHttpBaseUrl = settings.providerVault[UnifiedProviderCatalog.ID_GOOGLE]?.customBaseUrl
                             )
                         }
                         sttElapsedMs = (System.currentTimeMillis() - sttStart).coerceAtLeast(0L)
@@ -835,6 +846,11 @@ class AiPipelineEngine(
                         val cloudFallback = runCatching {
                             transcribeWithCloudSttStage(wavFile, settings)
                         }
+                        ImeDiagnosticLogger.record(
+                            category = "LOCAL_FALLBACK",
+                            event = "asr_to_cloud",
+                            detail = "ok=${cloudFallback.isSuccess} localErr=${ImeDiagnosticLogger.classifyVoiceErrorCode(localRes.exceptionOrNull(), "E:LOCAL_ASR")} cloudErr=${if (cloudFallback.isSuccess) "NONE" else ImeDiagnosticLogger.classifyVoiceErrorCode(cloudFallback.exceptionOrNull(), "E:CLOUD_STT")}"
+                        )
                         if (cloudFallback.isSuccess) {
                             asrUsedLocal = false
                             asrLabel = "云端回退 STT"
@@ -974,6 +990,11 @@ class AiPipelineEngine(
                             attitudeInstruction = attitudeInstruction,
                             editorDraft = editorDraft,
                             preferMultimodalFallback = false
+                        )
+                        ImeDiagnosticLogger.record(
+                            category = "LOCAL_FALLBACK",
+                            event = "slm_to_cloud",
+                            detail = "ok=${cloudFallback.isSuccess} localErr=${ImeDiagnosticLogger.classifyVoiceErrorCode(localRes.exceptionOrNull(), "E:LOCAL_SLM")} cloudErr=${if (cloudFallback.isSuccess) "NONE" else ImeDiagnosticLogger.classifyVoiceErrorCode(cloudFallback.exceptionOrNull(), "E:CLOUD_LLM")}"
                         )
                         if (cloudFallback.isSuccess) {
                             val (outcome, modelLabel) = cloudFallback.getOrThrow()
@@ -1160,7 +1181,8 @@ class AiPipelineEngine(
             SttProtocol.GEMINI_LIVE_WS -> transcribeGeminiWavWithFastFallback(
                 wavFile = wavFile,
                 config = sttCfg,
-                hotwords = hotwords
+                hotwords = hotwords,
+                fallbackHttpBaseUrl = settings.providerVault[UnifiedProviderCatalog.ID_GOOGLE]?.customBaseUrl
             )
         }
     }
@@ -1643,10 +1665,11 @@ class AiPipelineEngine(
         return rawError
     }
 
-    private suspend fun transcribeGeminiWavWithFastFallback(
+    internal suspend fun transcribeGeminiWavWithFastFallback(
         wavFile: File,
         config: SttConfig,
-        hotwords: List<String>
+        hotwords: List<String>,
+        fallbackHttpBaseUrl: String? = null
     ): String {
         val wsAttempt = runCatching {
             geminiLiveAsrClient.transcribeWavFile(
@@ -1661,10 +1684,32 @@ class AiPipelineEngine(
             return wsText
         }
 
-        // Fast HTTP .m4a fallback via gemini-3.5-flash-lite if WebSocket was blocked or dropped by proxy
-        val httpBase = config.baseUrl
-            .takeIf { it.isNotBlank() && !it.startsWith("wss://", ignoreCase = true) && !it.startsWith("ws://", ignoreCase = true) }
-            ?: "https://generativelanguage.googleapis.com/v1beta"
+        val rawBase = config.baseUrl.trim()
+        val isWsScheme = rawBase.startsWith("wss://", ignoreCase = true) ||
+            rawBase.startsWith("ws://", ignoreCase = true)
+        val isOfficialGoogleHost = EndpointResolver.extractHttpOrigin(rawBase)
+            ?.substringAfter("://")
+            ?.substringBefore(":")
+            ?.equals("generativelanguage.googleapis.com", ignoreCase = true) == true
+        val cleanFallbackHttp = fallbackHttpBaseUrl?.trim().orEmpty().takeIf {
+            it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+        }
+
+        // Fast HTTP .m4a fallback via gemini-3.5-flash-lite if WebSocket was blocked or dropped by proxy.
+        // Never silently route audio from a custom ws(s):// proxy to Google's official host.
+        val httpBase: String? = when {
+            rawBase.isEmpty() -> "https://generativelanguage.googleapis.com/v1beta"
+            !isWsScheme -> rawBase
+            isOfficialGoogleHost -> cleanFallbackHttp ?: "https://generativelanguage.googleapis.com/v1beta"
+            cleanFallbackHttp != null -> cleanFallbackHttp
+            else -> null
+        }
+
+        if (httpBase == null) {
+            wsAttempt.exceptionOrNull()?.let { throw it }
+            return ""
+        }
+
         val vocabHint = if (hotwords.isNotEmpty()) {
             "专有名词参考：${hotwords.take(50).joinToString("、")}。"
         } else ""
@@ -1692,8 +1737,20 @@ class AiPipelineEngine(
                 base64Wav = b64,
                 mimeType = uploadMime
             )
-        } catch (_: Throwable) {
-            wsAttempt.getOrThrow()
+        } catch (httpErr: Throwable) {
+            if (httpErr is CancellationException) throw httpErr
+            val wsErr = wsAttempt.exceptionOrNull()
+            val wsSummary = when {
+                wsErr != null -> wsErr.message?.trim().orEmpty().ifEmpty { wsErr.javaClass.simpleName }
+                wsText.isEmpty() -> "未返回识别文本"
+                else -> "返回静音幻觉词"
+            }
+            val httpSummary = httpErr.message?.trim().orEmpty().ifEmpty { httpErr.javaClass.simpleName }
+            val combined = IOException("Gemini Live 失败 ($wsSummary)；HTTP 兜底失败 ($httpSummary)", httpErr)
+            if (wsErr != null && wsErr !== httpErr) {
+                combined.addSuppressed(wsErr)
+            }
+            throw combined
         } finally {
             if (compressedM4a != null) {
                 runCatching { compressedM4a.delete() }
@@ -2267,20 +2324,7 @@ class AiPipelineEngine(
 
             when (settings.pipelineMode) {
                 PipelineMode.DUAL_STAGE -> {
-                    val effectiveStt = resolveEffectiveSttConfig(settings)
-                    validateSttConfig(effectiveStt, settings)?.let { errMsg ->
-                        return@withContext Result.failure(IllegalStateException(errMsg))
-                    }
-                    val hotwords = PromptBuilder.extractHotwordTerms(settings.dictionary)
-                    val bias = PromptBuilder.buildSttBiasPrompt(
-                        dictionary = settings.dictionary,
-                        isChineseLocale = AppStrings.isChinese(settings.appLanguage)
-                    )
-                    val text = if (effectiveStt.protocol == SttProtocol.GEMINI_LIVE_WS) {
-                        transcribeGeminiWavWithFastFallback(wavFile, effectiveStt, hotwords)
-                    } else {
-                        transcribeWithOpenAiStt(wavFile, effectiveStt, bias)
-                    }
+                    val text = transcribeWithCloudSttStage(wavFile, settings)
                     val cleaned = cleanRawTranscript(text).trim()
                     if (cleaned.isBlank()) {
                         Result.failure(IllegalArgumentException("未识别到清晰人声，请重试"))

@@ -171,7 +171,9 @@ fun SharedNineGridNumberPad(
     onReturnToMain: () -> Unit,
     onMoveCursorByStep: ((Int) -> Unit)? = null,
     onSwitchToHorizontalSymbols: (() -> Unit)? = null,
+    onSwipeDownBackspaceUndo: () -> Unit = onSwipeUpBackspaceUndo,
     swipeUpBackspaceBadge: String? = null,
+    swipeDownBackspaceBadge: String? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalTypeFreeKeyboardPalette.current
@@ -353,7 +355,9 @@ fun SharedNineGridNumberPad(
             NineGridBackspaceKey(
                 onBackspace = onBackspace,
                 onSwipeUpUndo = onSwipeUpBackspaceUndo,
+                onSwipeDownUndo = onSwipeDownBackspaceUndo,
                 swipeUpBadge = swipeUpBackspaceBadge,
+                swipeDownBadge = swipeDownBackspaceBadge,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -635,17 +639,20 @@ private fun NineGridSpaceKey(
 private fun NineGridBackspaceKey(
     onBackspace: () -> Unit,
     onSwipeUpUndo: () -> Unit,
+    onSwipeDownUndo: () -> Unit = onSwipeUpUndo,
     swipeUpBadge: String? = null,
+    swipeDownBadge: String? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalTypeFreeKeyboardPalette.current
     val density = LocalDensity.current
     val keyFeedback = LocalKeyFeedbackTrigger.current
     val hostView = LocalView.current
-    val swipeUpPx = with(density) { 18.dp.toPx() }
+    val swipeThresholdPx = with(density) { 18.dp.toPx() }
     val pressTranslatePx = with(density) { 1.dp.toPx() }
     val latestBackspace by rememberUpdatedState(onBackspace)
-    val latestUndo by rememberUpdatedState(onSwipeUpUndo)
+    val latestSwipeUp by rememberUpdatedState(onSwipeUpUndo)
+    val latestSwipeDown by rememberUpdatedState(onSwipeDownUndo)
     var pressed by remember { mutableStateOf(false) }
 
     Box(
@@ -657,11 +664,11 @@ private fun NineGridBackspaceKey(
                         down.consume()
                         pressed = true
                         keyFeedback.onTouchFeedback(HapticTier.FUNCTION_KEY, hostView, KeySoundType.DELETE, true)
-                        var didSwipeUp = false
+                        var swipedVertical = BackspaceVerticalSwipe.NONE
                         var didRepeat = false
                         val repeatJob = launch {
                             delay(350L)
-                            while (isActive && !didSwipeUp) {
+                            while (isActive && swipedVertical == BackspaceVerticalSwipe.NONE) {
                                 didRepeat = true
                                 keyFeedback.onTouchFeedback(HapticTier.CURSOR_TICK, hostView, KeySoundType.DELETE, true)
                                 latestBackspace()
@@ -678,15 +685,22 @@ private fun NineGridBackspaceKey(
                                 }
                                 val dx = change.position.x - down.position.x
                                 val dy = change.position.y - down.position.y
-                                if (!didRepeat && !didSwipeUp && dy <= -swipeUpPx && abs(dy) > abs(dx)) {
-                                    didSwipeUp = true
-                                    repeatJob.cancel()
-                                    keyFeedback.onTouchFeedback(
-                                        HapticTier.GESTURE_CONFIRM,
-                                        hostView,
-                                        KeySoundType.NONE,
-                                        false
+                                if (!didRepeat && swipedVertical == BackspaceVerticalSwipe.NONE) {
+                                    val classified = ImeLogic.classifyBackspaceVerticalSwipe(
+                                        dxPx = dx,
+                                        dyPx = dy,
+                                        thresholdPx = swipeThresholdPx
                                     )
+                                    if (classified != BackspaceVerticalSwipe.NONE) {
+                                        swipedVertical = classified
+                                        repeatJob.cancel()
+                                        keyFeedback.onTouchFeedback(
+                                            HapticTier.GESTURE_CONFIRM,
+                                            hostView,
+                                            KeySoundType.NONE,
+                                            false
+                                        )
+                                    }
                                 }
                                 change.consume()
                             }
@@ -694,10 +708,10 @@ private fun NineGridBackspaceKey(
                             repeatJob.cancel()
                             pressed = false
                         }
-                        if (didSwipeUp) {
-                            latestUndo()
-                        } else if (!didRepeat) {
-                            latestBackspace()
+                        when (swipedVertical) {
+                            BackspaceVerticalSwipe.SWIPE_UP -> latestSwipeUp()
+                            BackspaceVerticalSwipe.SWIPE_DOWN -> latestSwipeDown()
+                            BackspaceVerticalSwipe.NONE -> if (!didRepeat) latestBackspace()
                         }
                     }
                 }
@@ -732,6 +746,19 @@ private fun NineGridBackspaceKey(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = 2.dp, end = 3.5.dp)
+                    )
+                }
+                if (!swipeDownBadge.isNullOrEmpty()) {
+                    Text(
+                        text = swipeDownBadge,
+                        color = palette.keyTextMuted.copy(alpha = 0.58f),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(bottom = 2.dp, end = 3.5.dp)
                     )
                 }
                 Icon(

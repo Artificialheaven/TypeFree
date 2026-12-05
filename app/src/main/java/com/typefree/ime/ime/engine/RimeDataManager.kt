@@ -16,6 +16,7 @@ import com.typefree.core.ime.profile.SchemaInspector
 import com.typefree.core.ime.profile.SchemaProfile
 import com.typefree.core.ime.profile.TypeFreeTomlParser
 import com.typefree.ime.BuildConfig
+import com.typefree.ime.diagnostics.ImeDiagnosticLogger
 import com.typefree.ime.data.DoublePinyinLayout
 import com.typefree.ime.data.InputScheme
 import com.typefree.rime.RimeBridge
@@ -282,11 +283,19 @@ class RimeDataManager(
         if (targetSchemaId == "flypy") {
             ensurePrecompiledXiaoheBinariesPresent()
         }
+        prepareEnhancedSubDictsBeforeDeploy(targetSchemaId)
         var selected = rimeBridge.selectSchema(targetSchemaId)
         if (!selected && rimeBridge.isNativeLoaded) {
             ensureDefaultCustomYaml(sharedDir, primarySchemaId = targetSchemaId)
             rimeBridge.initialize(sharedDir.absolutePath, userDir.absolutePath)
             selected = rimeBridge.deploy(targetSchemaId)
+        }
+        if (!selected) {
+            ImeDiagnosticLogger.record(
+                "RIME",
+                "switch_scheme_err",
+                "schema=$targetSchemaId native=${rimeBridge.isNativeLoaded}"
+            )
         }
         refreshEnhancedMetadataFromDir(sharedDir, targetSchemaId)
         selected
@@ -340,8 +349,11 @@ class RimeDataManager(
         val displayName = parsedName?.takeIf { it.isNotBlank() } ?: presetName ?: cleanId
         File(sharedDir, CUSTOM_SCHEMA_ID_FILENAME).writeText(cleanId, Charsets.UTF_8)
         File(sharedDir, CUSTOM_SCHEMA_META_FILENAME).writeText(displayName, Charsets.UTF_8)
+        prepareEnhancedSubDictsBeforeDeploy(cleanId)
         ensureDefaultCustomYaml(sharedDir, primarySchemaId = cleanId)
-        rimeBridge.selectSchema(cleanId)
+        if (!rimeBridge.selectSchema(cleanId)) {
+            ImeDiagnosticLogger.record("RIME", "select_custom_err", "schema=$cleanId")
+        }
         refreshEnhancedMetadataFromDir(sharedDir, cleanId)
         _metadataVersion.value++
         true
@@ -382,6 +394,9 @@ class RimeDataManager(
                 hasXiaoheBundle && BuildConfig.IS_XIAOHE_FLAVOR -> "flypy"
                 else -> "rime_ice"
             }
+            if (schemaId !in DoublePinyinLayout.ALL_SCHEMA_IDS && schemaId != "rime_ice" && schemaId != "t9") {
+                prepareEnhancedSubDictsBeforeDeploy(schemaId)
+            }
             ensureDefaultCustomYaml(sharedDir, primarySchemaId = schemaId)
             rimeBridge.initialize(sharedDir.absolutePath, userDir.absolutePath)
             val ok = rimeBridge.deploy(schemaId)
@@ -398,6 +413,11 @@ class RimeDataManager(
             _deploymentState.value = ready
             ready
         } catch (e: Exception) {
+            ImeDiagnosticLogger.record(
+                "RIME",
+                "deploy_err",
+                "schema=${initialScheme.name} cls=${e::class.java.simpleName}"
+            )
             val err = RimeDeploymentState.Error(e.message ?: "Rime 部署失败")
             _deploymentState.value = err
             err
@@ -1438,7 +1458,7 @@ class RimeDataManager(
     }
 
     fun getSubDictToggleManager(): SubDictToggleManager {
-        return SubDictToggleManager(sharedDir) { sid ->
+        return SubDictToggleManager(sharedDir, userDir) { sid ->
             refreshReverseLookupFromDir(sharedDir, activeSchemaProfile.reverseLookupDict)
             _metadataVersion.value++
             if (appContext != null) {
@@ -1469,13 +1489,19 @@ class RimeDataManager(
         return defaultTrie
     }
 
+    data class PinyinUserDictDescriptor(
+        val stem: String,
+        val relativePath: String,
+        val entryCount: Int
+    )
+
     suspend fun importExtSubDictionary(
         fileName: String,
         inputStream: InputStream,
         schemaId: String = activeSchemaProfile.schemaId
     ): SubDictToggleManager.SubDictDescriptor = withContext(Dispatchers.IO) {
         val targetId = schemaId.ifBlank { activeSchemaProfile.schemaId }.ifBlank { "flypy" }
-        val mgr = SubDictToggleManager(sharedDir)
+        val mgr = SubDictToggleManager(sharedDir, userDir)
         val descriptor = mgr.importExtDict(
             sourceFileName = fileName,
             contentStream = inputStream,
@@ -1485,6 +1511,16 @@ class RimeDataManager(
         descriptor
     }
 
+    suspend fun removeExtSubDictionary(
+        subDictName: String,
+        schemaId: String = activeSchemaProfile.schemaId
+    ): RimeDeploymentState = withContext(Dispatchers.IO) {
+        val targetId = schemaId.ifBlank { activeSchemaProfile.schemaId }.ifBlank { "flypy" }
+        val mgr = SubDictToggleManager(sharedDir, userDir)
+        mgr.removeExtDict(targetId, subDictName)
+        reloadActiveEnhancedSchemaSync(targetId)
+    }
+
     fun listPinyinUserDicts(): List<String> {
         val cnDicts = File(sharedDir, "cn_dicts")
         if (!cnDicts.isDirectory) return emptyList()
@@ -1492,6 +1528,35 @@ class RimeDataManager(
             .filter { it.isFile && it.name.startsWith("user_") && it.name.endsWith(".dict.yaml") }
             .sortedBy { it.name }
             .map { it.name.removePrefix("user_").removeSuffix(".dict.yaml") }
+    }
+
+    fun listPinyinUserDictDescriptors(): List<PinyinUserDictDescriptor> {
+        val cnDicts = File(sharedDir, "cn_dicts")
+        if (!cnDicts.isDirectory) return emptyList()
+        return cnDicts.listFiles().orEmpty()
+            .filter { it.isFile && it.name.startsWith("user_") && it.name.endsWith(".dict.yaml") }
+            .sortedBy { it.name }
+            .map { file ->
+                val stem = file.name.removePrefix("user_").removeSuffix(".dict.yaml")
+                PinyinUserDictDescriptor(
+                    stem = stem,
+                    relativePath = "cn_dicts/${file.name}",
+                    entryCount = SubDictToggleManager.countDictFileEntries(file)
+                )
+            }
+    }
+
+    fun previewPinyinUserDict(
+        stem: String,
+        query: String = "",
+        limit: Int = 500
+    ): SubDictToggleManager.DictPreviewPage {
+        val cleanStem = stem.trim().removePrefix("user_").removeSuffix(".dict.yaml")
+        if (cleanStem.isEmpty() || cleanStem.contains('/') || cleanStem.contains('\\') || cleanStem.contains("..")) {
+            return SubDictToggleManager.DictPreviewPage(0, 0, emptyList())
+        }
+        val targetFile = File(sharedDir, "cn_dicts/user_$cleanStem.dict.yaml")
+        return SubDictToggleManager.previewDictFile(targetFile, query = query, limit = limit)
     }
 
     suspend fun importPinyinUserDict(
@@ -1519,10 +1584,31 @@ class RimeDataManager(
         }
     }
 
-    fun reloadActiveEnhancedSchemaSync(schemaId: String = activeSchemaProfile.schemaId): RimeDeploymentState {
+    suspend fun removePinyinUserDict(
+        stem: String,
+        currentScheme: InputScheme = InputScheme.RIME_PINYIN
+    ): RimeDeploymentState = withContext(Dispatchers.IO) {
+        synchronized(deployLock) {
+            val cleanStem = stem.trim().removePrefix("user_").removeSuffix(".dict.yaml")
+            require(cleanStem.isNotEmpty() && !cleanStem.contains('/') && !cleanStem.contains('\\') && !cleanStem.contains("..")) {
+                "无效的拼音词库名称: $stem"
+            }
+            val targetFile = File(sharedDir, "cn_dicts/user_$cleanStem.dict.yaml")
+            if (targetFile.isFile) {
+                targetFile.delete()
+            }
+            syncRimeIceDictYaml()
+            invalidateCompiledTableFiles()
+            val deployed = deployDefaultSync(currentScheme)
+            _metadataVersion.value++
+            deployed
+        }
+    }
+
+    fun reloadActiveEnhancedSchemaSync(schemaId: String = activeSchemaProfile.schemaId): RimeDeploymentState = synchronized(deployLock) {
         val t0 = System.currentTimeMillis()
         val targetId = schemaId.ifBlank { activeSchemaProfile.schemaId }.ifBlank { "flypy" }
-        return try {
+        return@synchronized try {
             sharedDir.mkdirs()
             userDir.mkdirs()
             val dictFile = File(sharedDir, "$targetId.dict.yaml")
@@ -1530,6 +1616,7 @@ class RimeDataManager(
             if (dictFile.exists() && briefSnap.exists()) {
                 runCatching { briefSnap.delete() }
             }
+            prepareEnhancedSubDictsBeforeDeploy(targetId)
             ensureDefaultCustomYaml(sharedDir, primarySchemaId = targetId)
             rimeBridge.initialize(sharedDir.absolutePath, userDir.absolutePath)
             val ok = rimeBridge.deploy(targetId)
@@ -1693,7 +1780,7 @@ class RimeDataManager(
         }
         val extRoot = if (File(dir, "ext").isDirectory) dir else sharedDir
         runCatching {
-            val extMap = SubDictToggleManager(extRoot).loadEnabledExtReverseLookup(activeSchemaProfile.schemaId)
+            val extMap = SubDictToggleManager(extRoot, userDir).loadEnabledExtReverseLookup(activeSchemaProfile.schemaId)
             for ((word, codes) in extMap) {
                 val list = merged.getOrPut(word) { ArrayList(codes.size) }
                 for (code in codes) {
@@ -1721,6 +1808,22 @@ class RimeDataManager(
             }
         }
         activeReverseLookupMap = merged
+    }
+
+    private fun prepareEnhancedSubDictsBeforeDeploy(schemaId: String) {
+        val cleanId = schemaId.trim()
+        if (cleanId.isEmpty()) return
+        runCatching {
+            SubDictToggleManager(sharedDir, userDir).syncPreparedFilesForSchema(cleanId)
+        }
+        val hasSourceSchema = File(sharedDir, "$cleanId.schema.yaml").isFile ||
+            File(userDir, "$cleanId.schema.yaml").isFile
+        val hasCustomPatch = File(sharedDir, "$cleanId.custom.yaml").isFile ||
+            File(userDir, "$cleanId.custom.yaml").isFile
+        if (hasSourceSchema && hasCustomPatch) {
+            runCatching { File(sharedDir, "build/$cleanId.schema.yaml").delete() }
+            runCatching { File(userDir, "build/$cleanId.schema.yaml").delete() }
+        }
     }
 
     private fun isBriefSnapshotCurrentVersion(file: File): Boolean {

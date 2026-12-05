@@ -372,6 +372,7 @@ class AppRepository(
                 true
             }
             val resolvedCustomKeyGesturesJson = (parsed.customKeyGesturesJson ?: "").trim()
+            val resolvedCustomT9KeyGesturesJson = (parsed.customT9KeyGesturesJson ?: "").trim()
             val resolvedPredictionEnabled = if (raw.contains("\"predictionEnabled\"")) {
                 parsed.predictionEnabled
             } else {
@@ -562,6 +563,7 @@ class AppRepository(
                 englishAutoCorrect = resolvedEnglishAutoCorrect,
                 phraseSuggestionL2Enabled = resolvedPhraseSuggestionL2Enabled,
                 customKeyGesturesJson = resolvedCustomKeyGesturesJson,
+                customT9KeyGesturesJson = resolvedCustomT9KeyGesturesJson,
                 keycapBadgeMode = parsed.keycapBadgeMode ?: KeycapBadgeMode.SWIPE_UP,
                 predictionEnabled = resolvedPredictionEnabled,
                 aiCompletionEnabled = resolvedAiCompletionEnabled,
@@ -581,7 +583,9 @@ class AppRepository(
                 bubbleYRatio = if (parsed.bubbleYRatio in 0.08f..0.90f) parsed.bubbleYRatio else 0.48f,
                 styles = (parsed.styles ?: emptyList()).ifEmpty { DefaultPresets.defaultStyles() },
                 appRules = parsed.appRules ?: DefaultPresets.defaultAppRules(),
-                dictionary = safeDict
+                dictionary = safeDict,
+                clipboardHidePinnedInAll = if (raw.contains("\"clipboardHidePinnedInAll\"")) parsed.clipboardHidePinnedInAll else false,
+                clipboardBottomSymbols = if (raw.contains("\"clipboardBottomSymbols\"")) parsed.resolvedClipboardBottomSymbols() else null
             )
             val hydrated = secretVault.hydrateSettingsWithSecrets(preliminary)
             if (SecretVault.containsPlaintextSecrets(preliminary) || !migratedV340CompactLift || !migratedXiaoheScheme) {
@@ -677,6 +681,24 @@ class AppRepository(
         if (curr.none { it.id == id }) return
         val updated = curr.map { item ->
             if (item.id == id) item.copy(isPinned = !item.isPinned) else item
+        }
+        saveClipboardList(updated)
+    }
+
+    fun movePinnedClipboardItem(id: String, delta: Int) {
+        if (delta == 0) return
+        val curr = _clipboardItems.value
+        val pinned = curr.filter { it.isPinned }.toMutableList()
+        val idx = pinned.indexOfFirst { it.id == id }
+        val targetIdx = idx + delta
+        if (idx < 0 || targetIdx !in pinned.indices) return
+        val tmp = pinned[idx]
+        pinned[idx] = pinned[targetIdx]
+        pinned[targetIdx] = tmp
+        val orderById = pinned.mapIndexed { orderIdx, item -> item.id to (orderIdx + 1) }.toMap()
+        val updated = curr.map { item ->
+            val assigned = orderById[item.id]
+            if (item.isPinned && assigned != null) item.copy(pinOrder = assigned) else item
         }
         saveClipboardList(updated)
     }

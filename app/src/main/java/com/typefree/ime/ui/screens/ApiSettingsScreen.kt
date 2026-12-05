@@ -103,6 +103,7 @@ import com.typefree.ime.localai.LocalInferenceEngineRegistry
 import com.typefree.ime.localai.ModelDownloadWorker
 import com.typefree.ime.data.ApiPreset
 import com.typefree.ime.data.AppRepository
+import com.typefree.ime.diagnostics.ImeDiagnosticLogger
 import com.typefree.ime.data.AppSettings
 import com.typefree.ime.data.AppToneRule
 import com.typefree.ime.data.DefaultPresets
@@ -3133,7 +3134,9 @@ private fun LiveApiTesterContent(
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(
-                                onClick = { onCopyDiagnosticLog(fullDiagnosticClipboard) },
+                                onClick = {
+                                    onCopyDiagnosticLog(ImeDiagnosticLogger.redactSecretsOnly(fullDiagnosticClipboard))
+                                },
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                             ) {
                                 Text(
@@ -3250,7 +3253,9 @@ private fun LiveApiTesterContent(
                             color = TypeFreeRose
                         )
                         TextButton(
-                            onClick = { onCopyDiagnosticLog(errMsg) },
+                            onClick = {
+                                onCopyDiagnosticLog(ImeDiagnosticLogger.redactSecretsOnly(errMsg))
+                            },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                         ) {
                             Text(

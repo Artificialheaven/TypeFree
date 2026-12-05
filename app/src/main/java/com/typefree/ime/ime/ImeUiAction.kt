@@ -132,6 +132,9 @@ sealed interface ImeUiAction {
     data class PasteClipboardText(val text: String) : ImeUiAction
     data object DismissFreshClipboardBanner : ImeUiAction
     data class TogglePinClipboardItem(val id: String) : ImeUiAction
+    data class MovePinnedClipboardItem(val id: String, val delta: Int) : ImeUiAction
+    data object ToggleClipboardHidePinned : ImeUiAction
+    data class UpdateClipboardBottomSymbols(val symbols: List<String>) : ImeUiAction
     data class DeleteClipboardItem(val id: String) : ImeUiAction
     data object ClearUnpinnedClipboard : ImeUiAction
     data object SaveSelectionToClipboard : ImeUiAction
