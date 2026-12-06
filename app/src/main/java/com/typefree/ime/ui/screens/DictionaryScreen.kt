@@ -1837,9 +1837,9 @@ private fun BatchImportDictionaryDialog(
             ) {
                 Text(
                     text = tr(
-                        "每行填写一个词条。支持仅填标准词，或用 `=` / `:` 附带同音误词：\n示例：OpenTypeLess = 欧盆太普, open typefree",
-                        "Enter one entry per line. Add optional misrecognized variants after `=` or `:`:\nExample: OpenTypeLess = open type free, type less",
-                        "每行填寫一個詞條。支援僅填標準詞，或用 `=` / `:` 附帶同音誤詞：\n範例：OpenTypeLess = 歐盆太普, open typefree"
+                        "每行填写一个词条。支持仅填标准词，或用 `=` / `:` 附带同音误词：\n示例：TypeLess = 太普利斯, type less",
+                        "Enter one entry per line. Add optional misrecognized variants after `=` or `:`:\nExample: TypeLess = type less, tiepless",
+                        "每行填寫一個詞條。支援僅填標準詞，或用 `=` / `:` 附帶同音誤詞：\n範例：TypeLess = 太普利斯, type less"
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
