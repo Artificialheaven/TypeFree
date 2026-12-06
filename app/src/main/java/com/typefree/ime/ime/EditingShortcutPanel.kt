@@ -300,7 +300,7 @@ private fun EditingShortcutKey(
                     onPress()
                     val repeater = launch {
                         delay(REPEAT_INITIAL_DELAY_MS)
-                        while (isActive) {
+                        while (this.isActive) {
                             onPress()
                             delay(REPEAT_INTERVAL_MS)
                         }
