@@ -48,16 +48,18 @@ import kotlinx.coroutines.launch
  * [ImeUiState.isEditingPanelOpen] is true, mirroring the Sogou-style edit sheet:
  *
  * ```
- * ┌ 编辑快捷键 ─────────────────────────  (⌄ 收起)
- * │ Tab   │ 全选  │ 复制  │ 粘贴
- * │ 开头  │  ←   │  →   │ 末尾
- * │ 剪切  │ Del  │ 选择  │ 返回
- * └ ⌫ (长按连发) │      空格      │ ↵
+ * ┌ (⌄ 收起) ──────────────────────────────  (收起 ⌄)
+ * │ Tab │ 复制  │  ↑  │ 粘贴  │ ⌫  (长按连发)
+ * │ 开头 │  ←   │ 选择 │  →   │ Del (长按连发)
+ * │ 末尾 │ 全选  │  ↓  │ 剪切  │ 返回
+ * └           空格                │ ↵ │ 收起
  * ```
  *
- * Every key is dispatched as an [ImeUiAction.RunEditCommand] (or the existing
- * Backspace / InsertSpace / EnterOrNewline actions) so the page stays a dumb view and the
- * actual editor manipulation lives in `TypingController` + `core`'s `EditorSelectionPlanner`.
+ * The caret arrows (←/→/↑/↓) repeat while held; 选择 toggles a local selection mode in which
+ * ←/→ extend the selection instead of moving the caret. Every other key is dispatched as an
+ * [ImeUiAction.RunEditCommand] (or the existing Backspace / InsertSpace / EnterOrNewline
+ * actions) so the page stays a dumb view and the actual editor manipulation lives in
+ * `TypingController` + `core`'s `EditorSelectionPlanner`.
  */
 @Composable
 fun EditingShortcutPanel(
@@ -93,13 +95,32 @@ fun EditingShortcutPanel(
                 .height((26f * s).dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = tr("编辑快捷键", "Edit Shortcuts", "編輯快捷鍵"),
-                color = palette.keyTextPrimary,
-                fontSize = (11.5f * s).sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
+            Row(
+                modifier = Modifier
+                    .height((22f * s).dp)
+                    .clip(RoundedCornerShape(11f * s))
+                    .background(palette.keyCapSecondaryBg)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClose()
+                    }
+                    .padding(horizontal = (8f * s).dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((2f * s).dp)
+            ) {
+                Icon(
+                    imageVector = TypeFreeIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = palette.keyTextMuted,
+                    modifier = Modifier.size((11f * s).dp)
+                )
+                Text(
+                    text = tr("收起", "Close", "收起"),
+                    color = palette.keyTextMuted,
+                    fontSize = (10f * s).sp,
+                    maxLines = 1
+                )
+            }
             Spacer(modifier = Modifier.size((6f * s).dp))
             if (selectionMode) {
                 Box(
@@ -145,7 +166,7 @@ fun EditingShortcutPanel(
             }
         }
 
-        // ---------- 12-key grid (4 columns x 3 rows) ----------
+        // ---------- 15-key grid (5 columns x 3 rows) ----------
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -158,17 +179,23 @@ fun EditingShortcutPanel(
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 ) { fire(EditCommand.TAB) }
                 EditingShortcutKey(
-                    label = tr("全选", "All", "全選"),
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                ) { fire(EditCommand.SELECT_ALL) }
-                EditingShortcutKey(
                     label = tr("复制", "Copy", "複製"),
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 ) { fire(EditCommand.COPY) }
                 EditingShortcutKey(
+                    label = "↑",
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    repeatable = true
+                ) { fire(EditCommand.MOVE_LINE_UP) }
+                EditingShortcutKey(
                     label = tr("粘贴", "Paste", "粘貼"),
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 ) { fire(EditCommand.PASTE) }
+                EditingShortcutKey(
+                    label = "⌫",
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    repeatable = true
+                ) { tap(ImeUiAction.Backspace) }
             }
 
             ShortcutKeyRow {
@@ -188,6 +215,14 @@ fun EditingShortcutPanel(
                     }
                 }
                 EditingShortcutKey(
+                    label = tr("选择", "Select", "選擇"),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    isActive = selectionMode
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    selectionMode = !selectionMode
+                }
+                EditingShortcutKey(
                     label = "→",
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     repeatable = true
@@ -199,29 +234,30 @@ fun EditingShortcutPanel(
                     }
                 }
                 EditingShortcutKey(
-                    label = tr("末尾", "End", "末尾"),
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                ) { fire(EditCommand.MOVE_TO_END) }
-            }
-
-            ShortcutKeyRow {
-                EditingShortcutKey(
-                    label = tr("剪切", "Cut", "剪切"),
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                ) { fire(EditCommand.CUT) }
-                EditingShortcutKey(
                     label = "Del",
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     repeatable = true
                 ) { fire(EditCommand.DELETE_FORWARD) }
+            }
+
+            ShortcutKeyRow {
                 EditingShortcutKey(
-                    label = tr("选择", "Select", "選擇"),
+                    label = tr("末尾", "End", "末尾"),
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) { fire(EditCommand.MOVE_TO_END) }
+                EditingShortcutKey(
+                    label = tr("全选", "All", "全選"),
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) { fire(EditCommand.SELECT_ALL) }
+                EditingShortcutKey(
+                    label = "↓",
                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                    isActive = selectionMode
-                ) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    selectionMode = !selectionMode
-                }
+                    repeatable = true
+                ) { fire(EditCommand.MOVE_LINE_DOWN) }
+                EditingShortcutKey(
+                    label = tr("剪切", "Cut", "剪切"),
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) { fire(EditCommand.CUT) }
                 EditingShortcutKey(
                     label = tr("返回", "Back", "返回"),
                     modifier = Modifier.weight(1f).fillMaxHeight()
@@ -229,7 +265,7 @@ fun EditingShortcutPanel(
             }
         }
 
-        // ---------- Bottom utility row: ⌫ / 空格 / ↵ ----------
+        // ---------- Bottom utility row: 空格 / ↵ / 收起 ----------
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -237,17 +273,12 @@ fun EditingShortcutPanel(
             horizontalArrangement = Arrangement.spacedBy((5f * s).dp)
         ) {
             EditingShortcutKey(
-                label = "⌫",
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                repeatable = true
-            ) { tap(ImeUiAction.Backspace) }
-            EditingShortcutKey(
                 label = tr("空格", "Space", "空格"),
-                modifier = Modifier.weight(2.2f).fillMaxHeight()
+                modifier = Modifier.weight(2.4f).fillMaxHeight()
             ) { tap(ImeUiAction.InsertSpace) }
             EditingShortcutKey(
                 label = "↵",
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier.weight(1.2f).fillMaxHeight()
             ) { tap(ImeUiAction.EnterOrNewline) }
             EditingShortcutKey(
                 label = tr("收起", "Hide", "收起"),
@@ -273,7 +304,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ShortcutKeyRow(
 
 /**
  * One editing key cap. When [repeatable] is true the key fires on press and keeps firing while
- * held (initial 360ms delay, then every 55ms) — used by ⌫, ←, → and Del.
+ * held (initial 360ms delay, then every 55ms) — used by ⌫, ←, →, ↑, ↓ and Del.
  */
 @Composable
 private fun EditingShortcutKey(

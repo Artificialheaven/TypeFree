@@ -795,7 +795,7 @@ class TypeFreeBubbleService :
         try {
             val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("TypeFree 悬浮语音胶囊")
+                .setContentTitle("TypeLess 悬浮语音胶囊")
                 .setContentText("正在聆听语音输入…")
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
@@ -825,7 +825,7 @@ class TypeFreeBubbleService :
             val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "TypeFree 语音录音服务",
+                "TypeLess 语音录音服务",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "保障悬浮胶囊在跨应用时稳定录音"
@@ -838,7 +838,7 @@ class TypeFreeBubbleService :
     private fun copyToClipboard(text: String) {
         try {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-            cm.setPrimaryClip(ClipData.newPlainText("TypeFree", text))
+            cm.setPrimaryClip(ClipData.newPlainText("TypeLess", text))
         } catch (_: Exception) {
         }
     }
@@ -915,7 +915,7 @@ private fun BubbleIdleOrbWidget(
             ) {
                 Icon(
                     imageVector = TypeFreeIcons.VoiceWaveform,
-                    contentDescription = "TypeFree 悬浮语音",
+                    contentDescription = "TypeLess 悬浮语音",
                     tint = contentFg,
                     modifier = Modifier.size(24.dp)
                 )
@@ -1036,7 +1036,7 @@ private fun BubbleActiveCapsuleWidget(
                     ) {
                         Icon(
                             imageVector = TypeFreeIcons.VoiceWaveform,
-                            contentDescription = "TypeFree 悬浮语音",
+                            contentDescription = "TypeLess 悬浮语音",
                             tint = contentFg,
                             modifier = Modifier.size(24.dp)
                         )

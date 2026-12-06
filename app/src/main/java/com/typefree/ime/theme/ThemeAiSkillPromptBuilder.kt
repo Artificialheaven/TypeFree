@@ -67,7 +67,7 @@ Help me design a custom keyboard theme (.tftheme.json) or 2D/split key layout (.
     fun copyPromptToClipboard(context: Context, lang: AppLang) {
         val prompt = buildPrompt(lang)
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText("TypeFree AI Theme Skill Prompt", prompt))
+        cm?.setPrimaryClip(ClipData.newPlainText("TypeLess AI Theme Skill Prompt", prompt))
         Toast.makeText(
             context,
             AppStrings.pick(
@@ -123,7 +123,7 @@ Help me convert my word list / Sogou .scel / CSV / TXT / desktop Rime folder int
     fun copyDictPromptToClipboard(context: Context, lang: AppLang) {
         val prompt = buildDictConverterPrompt(lang)
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText("TypeFree AI Dict Converter Prompt", prompt))
+        cm?.setPrimaryClip(ClipData.newPlainText("TypeLess AI Dict Converter Prompt", prompt))
         Toast.makeText(
             context,
             AppStrings.pick(

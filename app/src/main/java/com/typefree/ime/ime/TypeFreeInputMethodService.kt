@@ -2064,7 +2064,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
     override fun copyTextToClipboard(text: String) {
         runCatching {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("TypeFree AskAI", text))
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("TypeLess AskAI", text))
         }
     }
 

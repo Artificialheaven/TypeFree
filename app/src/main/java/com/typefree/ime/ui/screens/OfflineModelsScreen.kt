@@ -942,7 +942,7 @@ fun OfflineModelsScreen(
                 Text(
                     tr(
                         "当前可用空间 $avail，直接下载「$targetName」（含 500MB 安全余量需 $req）空间不足。\n\n需要先删除同槽位旧模型「$oldName」（约 $oldSize）以腾出空间。请注意：若后续下载或探活失败，旧模型将无法自动回滚。是否继续？",
-                        "Only $avail is available, which is not enough to download \"$targetName\" ($req needed including a 500 MB buffer).\n\nTypeFree needs to delete the previous model in this slot (\"$oldName\", ~$oldSize) first. Note: if the download or health check fails afterward, the old model cannot be rolled back automatically. Continue?",
+                        "Only $avail is available, which is not enough to download \"$targetName\" ($req needed including a 500 MB buffer).\n\nTypeLess needs to delete the previous model in this slot (\"$oldName\", ~$oldSize) first. Note: if the download or health check fails afterward, the old model cannot be rolled back automatically. Continue?",
                         "目前可用空間 $avail，直接下載「$targetName」（含 500MB 安全餘量需 $req）空間不足。\n\n需要先刪除同槽位舊模型「$oldName」（約 $oldSize）以騰出空間。請注意：若後續下載或探活失敗，舊模型將無法自動回滾。是否繼續？"
                     )
                 )
@@ -1881,9 +1881,9 @@ fun OfflineModelsScreen(
                         }
                         Text(
                             text = tr(
-                                "当前为 TypeFree 公开开源构建：你可以在上方自由按需下载全部开源离线语音（ASR）模型，搭配任意云端 BYOK 文本模型混搭润色，或免 Key 直接输出原始转写稿。",
-                                "You are running the TypeFree Open-Source build: download any open-source local ASR model above and pair it with your own Cloud BYOK LLM, or output raw transcripts with zero API keys.",
-                                "目前為 TypeFree 公開開源建置：你可以在上方自由按需下載全部開源離線語音（ASR）模型，搭配任意雲端 BYOK 文字模型混搭潤飾，或免 Key 直接輸出原始轉寫稿。"
+                                "当前为 TypeLess 公开开源构建：你可以在上方自由按需下载全部开源离线语音（ASR）模型，搭配任意云端 BYOK 文本模型混搭润色，或免 Key 直接输出原始转写稿。",
+                                "You are running the TypeLess Open-Source build: download any open-source local ASR model above and pair it with your own Cloud BYOK LLM, or output raw transcripts with zero API keys.",
+                                "目前為 TypeLess 公開開源建置：你可以在上方自由按需下載全部開源離線語音（ASR）模型，搭配任意雲端 BYOK 文字模型混搭潤飾，或免 Key 直接輸出原始轉寫稿。"
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

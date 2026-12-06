@@ -105,7 +105,7 @@ fun SpeakToEditPanel(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "TypeFree",
+                            text = "TypeLess",
                             color = palette.keyTextPrimary,
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,

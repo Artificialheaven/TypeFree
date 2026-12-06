@@ -203,7 +203,7 @@ internal object AboutDiagnosticsSnapshotHelper {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(
                     Intent.EXTRA_SUBJECT,
-                    "TypeFree Diagnostic Snapshot v${BuildConfig.VERSION_NAME}"
+                    "TypeLess Diagnostic Snapshot v${BuildConfig.VERSION_NAME}"
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -572,7 +572,7 @@ fun GeneralSettingsScreen(
                     ) {
                         GeneralThemeOptionCard(
                             title = tr("浅色单色", "Light", "淺色單色"),
-                            subtitle = tr("TypeFree 经典", "Classic Mono", "TypeFree 經典"),
+                            subtitle = tr("TypeLess 经典", "Classic Mono", "TypeLess 經典"),
                             preference = ThemePreference.LIGHT,
                             selected = settings.themePreference == ThemePreference.LIGHT,
                             onClick = {
@@ -1250,7 +1250,7 @@ fun GeneralSettingsScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "TypeFree",
+                                text = "TypeLess",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -1361,7 +1361,7 @@ fun GeneralSettingsScreen(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "TypeFree Android · v${BuildConfig.VERSION_NAME}",
+                            text = "TypeLess Android · v${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1459,7 +1459,7 @@ fun GeneralSettingsScreen(
                                             val snapshotText = buildCurrentSnapshot()
                                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                             cm?.setPrimaryClip(
-                                                ClipData.newPlainText("TypeFree Diagnostic Snapshot", snapshotText)
+                                                ClipData.newPlainText("TypeLess Diagnostic Snapshot", snapshotText)
                                             )
                                             diagnosticCopiedFeedback = true
                                             Toast.makeText(

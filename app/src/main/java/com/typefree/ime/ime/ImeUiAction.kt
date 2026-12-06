@@ -171,6 +171,12 @@ enum class EditCommand {
     /** Move caret to the very end of the editor text. */
     MOVE_TO_END,
 
+    /** Move the caret up one visual line (multi-line editors). */
+    MOVE_LINE_UP,
+
+    /** Move the caret down one visual line (multi-line editors). */
+    MOVE_LINE_DOWN,
+
     /** Delete the character right after the caret. */
     DELETE_FORWARD,
 

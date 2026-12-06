@@ -157,7 +157,7 @@ import kotlin.math.roundToInt
 private const val DEFAULT_LIVE_TEST_INPUT =
     "嗯那个明天下午两点，哦不对改成三点半，跟王总对一下太普利斯API接口方案"
 private const val DEFAULT_LIVE_TEST_INPUT_EN =
-    "Um, let's meet tomorrow at 2 PM—actually make it 3:30 PM—to review the TypeFree API spec with Alex."
+    "Um, let's meet tomorrow at 2 PM—actually make it 3:30 PM—to review the TypeLess API spec with Alex."
 private const val DEFAULT_LIVE_TEST_INPUT_TW =
     "嗯那個明天下午兩點，喔不對改成三點半，跟王總對一下太普利斯 API 介面方案"
 
@@ -1173,11 +1173,11 @@ fun ApiSettingsScreen(
                     }
                 },
                 onCopyPolishedResult = { text ->
-                    writeToClipboard(context, "TypeFree Test Output", text)
+                    writeToClipboard(context, "TypeLess Test Output", text)
                     copiedTestResult = true
                 },
                 onCopyDiagnosticLog = { diagText ->
-                    writeToClipboard(context, "TypeFree API Diagnostic Log", diagText)
+                    writeToClipboard(context, "TypeLess API Diagnostic Log", diagText)
                     copiedDiagLog = true
                 }
             )
@@ -1257,7 +1257,7 @@ fun ApiSettingsScreen(
                                 "全量備份體積約 $kb，超過系統剪貼簿安全上限，請點「匯出 .json 檔案」進行無損遷移"
                             )
                         } else {
-                            writeToClipboard(context, "TypeFree Full Backup", json)
+                            writeToClipboard(context, "TypeLess Full Backup", json)
                             val kb = String.format(Locale.US, "%.1f KB", byteSize / 1024.0)
                             backupIsError = false
                             backupStatusMsg = AppStrings.pick(
@@ -1280,7 +1280,7 @@ fun ApiSettingsScreen(
                             includePinnedClipboard = false
                         )
                     )
-                    writeToClipboard(context, "TypeFree Config Share", json)
+                    writeToClipboard(context, "TypeLess Config Share", json)
                     backupIsError = false
                     backupStatusMsg = AppStrings.pick(
                         appLang,
@@ -3054,9 +3054,9 @@ private fun LiveApiTesterContent(
                 appendLine(
                     AppStrings.pick(
                         appLang,
-                        "TypeFree API 连通性诊断日志",
-                        "TypeFree API Connectivity Diagnostic Log",
-                        "TypeFree API 連通性診斷日誌"
+                        "TypeLess API 连通性诊断日志",
+                        "TypeLess API Connectivity Diagnostic Log",
+                        "TypeLess API 連通性診斷日誌"
                     )
                 )
                 appendLine(

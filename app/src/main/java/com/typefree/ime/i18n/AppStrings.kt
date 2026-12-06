@@ -124,7 +124,7 @@ object AppStrings {
 
     fun themeLabel(pref: ThemePreference, lang: AppLang): String {
         return when (pref) {
-            ThemePreference.LIGHT -> pick(lang, "浅色单色 (TypeFree 经典)", "Light Monochrome", "淺色單色 (TypeFree 經典)")
+            ThemePreference.LIGHT -> pick(lang, "浅色单色 (TypeLess 经典)", "Light Monochrome", "淺色單色 (TypeLess 經典)")
             ThemePreference.DARK -> pick(lang, "深色曜石", "Obsidian Dark", "深色曜石")
             ThemePreference.SYSTEM -> pick(lang, "跟随系统", "System Default", "跟隨系統")
         }

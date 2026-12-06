@@ -972,7 +972,7 @@ fun HomeSetupScreen(
                         wavFile = recorded.wavFile,
                         settings = settings,
                         activeStyle = resolvedStyle,
-                        targetAppName = "TypeFree 沙盒",
+                        targetAppName = "TypeLess 沙盒",
                         selectedText = capturedSelection,
                         surroundingBeforeCursor = capturedBefore,
                         intentMode = capturedIntent,
@@ -1032,7 +1032,7 @@ fun HomeSetupScreen(
                         )
                         repository.addHistory(
                             HistoryRecord(
-                                targetAppName = "TypeFree 沙盒",
+                                targetAppName = "TypeLess 沙盒",
                                 targetPackage = context.packageName,
                                 styleName = resolvedStyle.name,
                                 isSpeakToEdit = capturedIntent == VoiceIntentMode.SPEAK_TO_EDIT,
@@ -1096,14 +1096,14 @@ private fun TopBrandBar(
             ) {
                 Icon(
                     imageVector = TypeFreeIcons.LogoMark,
-                    contentDescription = "TypeFree",
+                    contentDescription = "TypeLess",
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(19.dp)
                 )
             }
 
             Text(
-                text = "TypeFree",
+                text = "TypeLess",
                 fontSize = 21.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.5).sp,
@@ -1921,7 +1921,7 @@ private fun KeyboardSetupWizardCard(
                     Text(
                         text = tr(
                             "完成输入法启用、默认切换与 API 配置后将自动收起为单行就绪条",
-                            "Auto-collapses once TypeFree is enabled, selected, and paired with offline or cloud AI",
+                            "Auto-collapses once TypeLess is enabled, selected, and paired with offline or cloud AI",
                             "完成輸入法啟用、預設切換與 API 設定後將自動收起"
                         ),
                         style = MaterialTheme.typography.bodySmall,
@@ -1979,11 +1979,11 @@ private fun KeyboardSetupWizardCard(
 
             WizardStepItem(
                 stepNumber = 1,
-                title = tr("在系统输入法列表中勾选「灵言 TypeFree」", "Enable TypeFree in System Keyboards", "在系統輸入法清單中勾選「TypeFree」"),
+                title = tr("在系统输入法列表中勾选「灵言 TypeLess」", "Enable TypeLess in System Keyboards", "在系統輸入法清單中勾選「TypeLess」"),
                 subtitle = if (isImeEnabled) {
                     tr("已在系统虚拟键盘管理中启用", "Enabled in Android on-screen keyboards", "已在系統虛擬鍵盤管理中啟用")
                 } else {
-                    tr("进入系统设置开启灵言键盘开关", "Open Android keyboard settings and toggle TypeFree on", "進入系統設定開啟 TypeFree 鍵盤開關")
+                    tr("进入系统设置开启灵言键盘开关", "Open Android keyboard settings and toggle TypeLess on", "進入系統設定開啟 TypeLess 鍵盤開關")
                 },
                 isDone = isImeEnabled,
                 buttonLabel = tr("去启用", "Enable", "去啟用"),
@@ -1992,11 +1992,11 @@ private fun KeyboardSetupWizardCard(
 
             WizardStepItem(
                 stepNumber = 2,
-                title = tr("切换默认输入法为「灵言 TypeFree」", "Switch Active Keyboard to TypeFree", "切換預設輸入法為「TypeFree」"),
+                title = tr("切换默认输入法为「灵言 TypeLess」", "Switch Active Keyboard to TypeLess", "切換預設輸入法為「TypeLess」"),
                 subtitle = if (isImeSelected) {
-                    tr("当前默认输入法已就绪", "TypeFree is your active keyboard", "目前預設輸入法已就緒")
+                    tr("当前默认输入法已就绪", "TypeLess is your active keyboard", "目前預設輸入法已就緒")
                 } else {
-                    tr("调出输入法选择器切换键盘", "Open the input method picker and select TypeFree", "調出輸入法選擇器切換鍵盤")
+                    tr("调出输入法选择器切换键盘", "Open the input method picker and select TypeLess", "調出輸入法選擇器切換鍵盤")
                 },
                 isDone = isImeSelected,
                 buttonLabel = if (isImeSelected) tr("重选键盘", "Change", "重選鍵盤") else tr("切换键盘", "Select", "切換鍵盤"),
@@ -2405,7 +2405,7 @@ private fun openAppPermissionSettings(context: Context) {
 
 private fun copyToClipboard(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    cm?.setPrimaryClip(ClipData.newPlainText("TypeFree Sandbox", text))
+    cm?.setPrimaryClip(ClipData.newPlainText("TypeLess Sandbox", text))
 }
 
 private fun formatDurationSec(ms: Long): String {

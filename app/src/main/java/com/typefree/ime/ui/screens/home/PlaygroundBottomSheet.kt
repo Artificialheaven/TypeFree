@@ -536,7 +536,7 @@ fun PlaygroundCard(
                     Text(
                         text = tr(
                             "点击此处唤起灵言语音键盘或悬浮声波球，也可直接点击下方内置录音按钮实测...",
-                            "Tap here to open the TypeFree keyboard, or use the built-in record button below to test...",
+                            "Tap here to open the TypeLess keyboard, or use the built-in record button below to test...",
                             "點選此處喚起靈言語音鍵盤或懸浮聲波球，也可直接點選下方內建錄音按鈕實測..."
                         ),
                         style = MaterialTheme.typography.bodyMedium,

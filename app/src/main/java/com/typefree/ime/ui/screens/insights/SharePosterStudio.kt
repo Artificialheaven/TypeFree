@@ -770,7 +770,7 @@ fun SharePosterCard(
                     }
                     Column {
                         Text(
-                            text = tr("TypeFree 表达手账", "TypeFree Expression Journal", "TypeFree 表達手賬"),
+                            text = tr("TypeLess 表达手账", "TypeLess Expression Journal", "TypeLess 表達手賬"),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = palette.textPrimary,
@@ -832,7 +832,7 @@ fun SharePosterCard(
                     color = palette.textSecondary
                 )
                 Text(
-                    text = "TypeFree",
+                    text = "TypeLess",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.textPrimary.copy(alpha = 0.8f)
@@ -1641,7 +1641,7 @@ private suspend fun savePosterToGallery(context: Context, bitmap: Bitmap, lang: 
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                 put(
                     MediaStore.Images.Media.RELATIVE_PATH,
-                    "${Environment.DIRECTORY_PICTURES}/TypeFree"
+                    "${Environment.DIRECTORY_PICTURES}/TypeLess"
                 )
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
@@ -1659,9 +1659,9 @@ private suspend fun savePosterToGallery(context: Context, bitmap: Bitmap, lang: 
                 resolver.update(uri, doneValues, null, null)
                 AppStrings.pick(
                     lang,
-                    "已保存到系统相册 Pictures/TypeFree",
-                    "Saved to Pictures/TypeFree",
-                    "已儲存到系統相簿 Pictures/TypeFree"
+                    "已保存到系统相册 Pictures/TypeLess",
+                    "Saved to Pictures/TypeLess",
+                    "已儲存到系統相簿 Pictures/TypeLess"
                 )
             } catch (t: Throwable) {
                 runCatching { resolver.delete(uri, null, null) }
@@ -1715,14 +1715,14 @@ private fun launchPosterShareIntent(context: Context, file: File, lang: AppLang)
         putExtra(Intent.EXTRA_STREAM, uri)
         putExtra(
             Intent.EXTRA_SUBJECT,
-            AppStrings.pick(lang, "我的 TypeFree 表达手账", "My TypeFree Expression Poster", "我的 TypeFree 表達手賬")
+            AppStrings.pick(lang, "我的 TypeLess 表达手账", "My TypeLess Expression Poster", "我的 TypeLess 表達手賬")
         )
-        clipData = ClipData.newRawUri("TypeFree Poster", uri)
+        clipData = ClipData.newRawUri("TypeLess Poster", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     val chooser = Intent.createChooser(
         shareIntent,
-        AppStrings.pick(lang, "分享 TypeFree 表达手账", "Share TypeFree Poster", "分享 TypeFree 表達手賬")
+        AppStrings.pick(lang, "分享 TypeLess 表达手账", "Share TypeLess Poster", "分享 TypeLess 表達手賬")
     ).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

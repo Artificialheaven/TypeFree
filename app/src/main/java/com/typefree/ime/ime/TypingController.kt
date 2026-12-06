@@ -1676,6 +1676,16 @@ class TypingController(
             EditCommand.PASTE -> Unit
             EditCommand.MOVE_TO_START -> moveCaretToBoundary(ic, toEnd = false)
             EditCommand.MOVE_TO_END -> moveCaretToBoundary(ic, toEnd = true)
+            EditCommand.MOVE_LINE_UP -> {
+                host.performTieredHaptic(HapticTier.CURSOR_TICK)
+                editSelectionAnchor = -1
+                sendKey(ic, KeyEvent.KEYCODE_DPAD_UP)
+            }
+            EditCommand.MOVE_LINE_DOWN -> {
+                host.performTieredHaptic(HapticTier.CURSOR_TICK)
+                editSelectionAnchor = -1
+                sendKey(ic, KeyEvent.KEYCODE_DPAD_DOWN)
+            }
             EditCommand.DELETE_FORWARD -> deleteForwardAtCaret(ic)
             EditCommand.EXTEND_SELECTION_LEFT -> extendEditSelection(ic, delta = -1)
             EditCommand.EXTEND_SELECTION_RIGHT -> extendEditSelection(ic, delta = 1)

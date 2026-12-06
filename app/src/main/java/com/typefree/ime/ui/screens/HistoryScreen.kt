@@ -857,7 +857,7 @@ fun HistoryScreen(
                             onCopyPolished = {
                                 copyTextToClipboard(
                                     context = context,
-                                    label = "TypeFree Polished",
+                                    label = "TypeLess Polished",
                                     text = record.polishedText,
                                     toastMessage = AppStrings.pick(appLang, "已复制上屏文本", "Copied final text", "已複製上屏文字")
                                 )
@@ -866,7 +866,7 @@ fun HistoryScreen(
                                 val rawText = record.rawTranscript.ifBlank { record.originalSelectedText }
                                 copyTextToClipboard(
                                     context = context,
-                                    label = "TypeFree Raw",
+                                    label = "TypeLess Raw",
                                     text = rawText,
                                     toastMessage = AppStrings.pick(appLang, "已复制原始转写稿", "Copied raw transcript", "已複製原始轉寫稿")
                                 )
@@ -1010,7 +1010,7 @@ fun HistoryScreen(
             onCopyOnly = {
                 copyTextToClipboard(
                     context = context,
-                    label = "TypeFree Repolished",
+                    label = "TypeLess Repolished",
                     text = dialogState.executionResult.finalOutput,
                     toastMessage = AppStrings.pick(appLang, "已复制新结果", "Copied new result", "已複製新結果")
                 )
@@ -1068,7 +1068,7 @@ fun HistoryScreen(
                 repository.addHistory(newRecord)
                 copyTextToClipboard(
                     context = context,
-                    label = "TypeFree Repolished",
+                    label = "TypeLess Repolished",
                     text = dialogState.executionResult.finalOutput,
                     toastMessage = AppStrings.pick(appLang, "已保存至最新历史并复制", "Saved to history and copied", "已儲存至最新歷史並複製")
                 )
@@ -1264,7 +1264,7 @@ private fun HistoryTimelineCard(
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
-                            text = localizeHistoryTargetAppName(record.targetAppName, appLang).ifBlank { "TypeFree" },
+                            text = localizeHistoryTargetAppName(record.targetAppName, appLang).ifBlank { "TypeLess" },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -2483,7 +2483,7 @@ private fun VoiceLatencyWaterfallSubCard(
                                     ) {
                                         val diag = trace.formatClipboardDiagnostic(
                                             clockTime = timeOnlyText,
-                                            hostApp = localizeHistoryTargetAppName(record.targetAppName, appLang).ifBlank { "TypeFree" },
+                                            hostApp = localizeHistoryTargetAppName(record.targetAppName, appLang).ifBlank { "TypeLess" },
                                             routeSummary = record.modeLabel.ifBlank { "Default" },
                                             rawTranscript = record.rawTranscript,
                                             polishedText = record.polishedText,
@@ -2491,7 +2491,7 @@ private fun VoiceLatencyWaterfallSubCard(
                                         )
                                         copyTextToClipboard(
                                             context = context,
-                                            label = "TypeFree Voice Trace",
+                                            label = "TypeLess Voice Trace",
                                             text = diag,
                                             toastMessage = AppStrings.pick(
                                                 appLang,

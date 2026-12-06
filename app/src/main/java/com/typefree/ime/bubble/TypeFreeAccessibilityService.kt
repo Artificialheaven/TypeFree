@@ -733,7 +733,7 @@ class TypeFreeAccessibilityService : AccessibilityService() {
     private fun copyToClipboard(text: String) {
         try {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-            cm.setPrimaryClip(ClipData.newPlainText("TypeFree", text))
+            cm.setPrimaryClip(ClipData.newPlainText("TypeLess", text))
         } catch (_: Exception) {
         }
     }

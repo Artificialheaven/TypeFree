@@ -666,7 +666,7 @@ object ApiConfigBackupHelper {
         }
 
         if (KNOWN_CONFIG_KEYS.none { rootObj.has(it) }) {
-            return Result.failure(IllegalArgumentException("未识别到灵言 TypeFree 配置字段，请检查复制的 JSON 内容"))
+            return Result.failure(IllegalArgumentException("未识别到灵言 TypeLess 配置字段，请检查复制的 JSON 内容"))
         }
 
         return try {

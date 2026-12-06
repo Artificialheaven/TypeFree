@@ -894,7 +894,7 @@ private fun AppearanceAndPreferencesPane(
                 ) {
                     ThemePreviewOptionCard(
                         title = tr("浅色单色", "Light", "淺色單色"),
-                        subtitle = tr("TypeFree 经典", "Classic", "TypeFree 經典"),
+                        subtitle = tr("TypeLess 经典", "Classic", "TypeLess 經典"),
                         preference = ThemePreference.LIGHT,
                         selected = settings.themePreference == ThemePreference.LIGHT,
                         onClick = {
@@ -1624,7 +1624,7 @@ private fun AppearanceAndPreferencesPane(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "TypeFree",
+                            text = "TypeLess",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -1732,7 +1732,7 @@ private fun AppearanceAndPreferencesPane(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "TypeFree Android · v${BuildConfig.VERSION_NAME}",
+                        text = "TypeLess Android · v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

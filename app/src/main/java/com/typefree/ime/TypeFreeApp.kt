@@ -124,7 +124,7 @@ class TypeFreeApp : Application() {
                 _flypyDictionary.value = loaded
                 Log.i(
                     "TypeFreeFlypy",
-                    "Loaded Flypy dictionary: codes=${loaded.codeCount}, dz=${loaded.reverseCharCount}, isCustom=${FlypyDictionary.isCustomDictionaryActive(this@TypeFreeApp)}"
+                    "Loaded Flypy dictionary: codes=${loaded.codeCount}, dz=${loaded.reverseCharCount}, isCustom=${FlypyDictionary.isCustomDictionaryActive(this@TypeLessApp)}"
                 )
             } catch (e: Exception) {
                 Log.e("TypeFreeFlypy", "Failed to load Flypy dictionary", e)
@@ -141,7 +141,7 @@ class TypeFreeApp : Application() {
                 _flypyDictionary.value = loaded
                 Log.i(
                     "TypeFreeFlypy",
-                    "Reloaded Flypy dictionary: codes=${loaded.codeCount}, isCustom=${FlypyDictionary.isCustomDictionaryActive(this@TypeFreeApp)}"
+                    "Reloaded Flypy dictionary: codes=${loaded.codeCount}, isCustom=${FlypyDictionary.isCustomDictionaryActive(this@TypeLessApp)}"
                 )
             } catch (e: Exception) {
                 Log.e("TypeFreeFlypy", "Failed to reload Flypy dictionary", e)

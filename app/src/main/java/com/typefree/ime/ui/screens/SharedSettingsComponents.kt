@@ -1496,7 +1496,7 @@ private fun SharedHotwordEditorDialog(
                     value = term,
                     onValueChange = { term = it },
                     label = { Text(tr("标准词 / 专有名词 *", "Target Term / Proper Noun *", "標準詞 / 專有名詞 *")) },
-                    placeholder = { Text(tr("如：TypeFree、DeepSeek、张伟明", "e.g. TypeFree, DeepSeek, Alex Chen", "如：TypeFree、DeepSeek、張偉明")) },
+                    placeholder = { Text(tr("如：TypeLess、DeepSeek、张伟明", "e.g. TypeLess, DeepSeek, Alex Chen", "如：TypeLess、DeepSeek、張偉明")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -1573,9 +1573,9 @@ private fun SharedBatchImportHotwordsDialog(
             ) {
                 Text(
                     text = tr(
-                        "每行填写一个词条。支持仅填标准词，或用 `=` / `:` 附带同音误词：\n示例：OpenTypeFree = 欧盆太普, open typefree",
-                        "Enter one entry per line. Add optional misrecognized variants after `=` or `:`:\nExample: OpenTypeFree = open type free, type less",
-                        "每行填寫一個詞條。支援僅填標準詞，或用 `=` / `:` 附帶同音誤詞：\n範例：OpenTypeFree = 歐盆太普, open typefree"
+                        "每行填写一个词条。支持仅填标准词，或用 `=` / `:` 附带同音误词：\n示例：OpenTypeLess = 欧盆太普, open typefree",
+                        "Enter one entry per line. Add optional misrecognized variants after `=` or `:`:\nExample: OpenTypeLess = open type free, type less",
+                        "每行填寫一個詞條。支援僅填標準詞，或用 `=` / `:` 附帶同音誤詞：\n範例：OpenTypeLess = 歐盆太普, open typefree"
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

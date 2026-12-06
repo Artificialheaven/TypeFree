@@ -2712,9 +2712,9 @@ private fun KeyboardDictionaryPane(
                 )
                 Text(
                     text = tr(
-                        "一键复制官方 GitHub Skill 指令发给 Claude / Cursor / 豆包 / DeepSeek，自动把任意格式词表转成 TypeFree 标准拼音词库、形码扩展词库或 AI 语音热词。",
-                        "Copy the GitHub Skill prompt into Claude, Cursor, ChatGPT or DeepSeek to convert any word list into a verified TypeFree Pinyin dict, codetable sub-dict, or AI voice hotwords.",
-                        "一鍵複製官方 GitHub Skill 指令發給 Claude / Cursor / 豆包 / DeepSeek，自動把任意格式詞表轉成 TypeFree 標準拼音詞庫、形碼擴充詞庫或 AI 語音熱詞。"
+                        "一键复制官方 GitHub Skill 指令发给 Claude / Cursor / 豆包 / DeepSeek，自动把任意格式词表转成 TypeLess 标准拼音词库、形码扩展词库或 AI 语音热词。",
+                        "Copy the GitHub Skill prompt into Claude, Cursor, ChatGPT or DeepSeek to convert any word list into a verified TypeLess Pinyin dict, codetable sub-dict, or AI voice hotwords.",
+                        "一鍵複製官方 GitHub Skill 指令發給 Claude / Cursor / 豆包 / DeepSeek，自動把任意格式詞表轉成 TypeLess 標準拼音詞庫、形碼擴充詞庫或 AI 語音熱詞。"
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

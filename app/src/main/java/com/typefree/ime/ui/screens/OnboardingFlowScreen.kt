@@ -892,7 +892,7 @@ fun OnboardingFlowScreen(
                             )
                         }
                         Text(
-                            text = "TypeFree",
+                            text = "TypeLess",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -1392,9 +1392,9 @@ private fun OnboardingStep1EnableAndSwitch(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = when {
-                        !isImeEnabled -> tr("第一步，启用灵言键盘", "Step 1: Enable TypeFree Keyboard", "第一步，啟用靈言鍵盤")
-                        !isImeSelected -> tr("最后一下，设为当前输入法", "Almost there: Select TypeFree", "最後一下，設為目前輸入法")
-                        else -> tr("✓ 已设为当前默认输入法", "✓ TypeFree is now active", "✓ 已設為目前預設輸入法")
+                        !isImeEnabled -> tr("第一步，启用灵言键盘", "Step 1: Enable TypeLess Keyboard", "第一步，啟用靈言鍵盤")
+                        !isImeSelected -> tr("最后一下，设为当前输入法", "Almost there: Select TypeLess", "最後一下，設為目前輸入法")
+                        else -> tr("✓ 已设为当前默认输入法", "✓ TypeLess is now active", "✓ 已設為目前預設輸入法")
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
@@ -1403,14 +1403,14 @@ private fun OnboardingStep1EnableAndSwitch(
                 Text(
                     text = when {
                         !isImeEnabled -> tr(
-                            "在系统输入法列表中打开「灵言 TypeFree」，开启后会自动返回这里",
-                            "Toggle on \"TypeFree\" in Android Keyboard Settings — you'll return here automatically.",
-                            "在系統輸入法清單中打開「TypeFree」，開啟後會自動返回這裡"
+                            "在系统输入法列表中打开「灵言 TypeLess」，开启后会自动返回这里",
+                            "Toggle on \"TypeLess\" in Android Keyboard Settings — you'll return here automatically.",
+                            "在系統輸入法清單中打開「TypeLess」，開啟後會自動返回這裡"
                         )
                         !isImeSelected -> tr(
-                            "在弹出的菜单中选择「灵言 TypeFree」",
-                            "Choose \"TypeFree\" in the system keyboard picker.",
-                            "在彈出的選單中選擇「TypeFree」"
+                            "在弹出的菜单中选择「灵言 TypeLess」",
+                            "Choose \"TypeLess\" in the system keyboard picker.",
+                            "在彈出的選單中選擇「TypeLess」"
                         )
                         else -> tr("键盘已就绪，正在进入下一步…", "Keyboard ready — advancing to next step…", "鍵盤已就緒，正在進入下一步…")
                     },
@@ -1474,7 +1474,7 @@ private fun OnboardingStep1EnableAndSwitch(
                                 }
                                 Column {
                                     Text(
-                                        text = tr("灵言 TypeFree", "TypeFree (AI Voice Keyboard)", "TypeFree"),
+                                        text = tr("灵言 TypeLess", "TypeLess (AI Voice Keyboard)", "TypeLess"),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1519,9 +1519,9 @@ private fun OnboardingStep1EnableAndSwitch(
                 ) {
                     Text(
                         text = tr(
-                            "🔒 开启时安卓系统会弹出通用安全例行提醒（所有第三方输入法均会显示）。TypeFree 无后台收集服务器，且支持纯离线零出网模式，可放心开启。",
-                            "🔒 Android displays a standard system notice for every third-party keyboard. TypeFree has zero developer telemetry servers and supports 100% offline air-gapped speech & AI.",
-                            "🔒 開啟時 Android 系統會彈出一般安全提醒（所有第三方輸入法皆會顯示）。TypeFree 無背景收集伺服器，且支援純離線零連網模式，請放心開啟。"
+                            "🔒 开启时安卓系统会弹出通用安全例行提醒（所有第三方输入法均会显示）。TypeLess 无后台收集服务器，且支持纯离线零出网模式，可放心开启。",
+                            "🔒 Android displays a standard system notice for every third-party keyboard. TypeLess has zero developer telemetry servers and supports 100% offline air-gapped speech & AI.",
+                            "🔒 開啟時 Android 系統會彈出一般安全提醒（所有第三方輸入法皆會顯示）。TypeLess 無背景收集伺服器，且支援純離線零連網模式，請放心開啟。"
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1565,7 +1565,7 @@ private fun OnboardingStep1EnableAndSwitch(
                         shape = ContinuousRoundedCornerShape(16.dp)
                     ) {
                         Text(
-                            text = tr("调出键盘选择菜单", "Select TypeFree Keyboard", "叫出鍵盤選擇選單"),
+                            text = tr("调出键盘选择菜单", "Select TypeLess Keyboard", "叫出鍵盤選擇選單"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -2603,7 +2603,7 @@ private fun OnboardingStep3VoiceAndAiRoute(
             Text(
                 text = tr(
                     "💡 习惯保留系统键盘或 Gboard？完成引导后，你也可以在「首页」开启「悬浮语音胶囊」，不切键盘随时唤起 AI 语音直插光标。",
-                    "💡 Love keeping Gboard? After setup, you can also enable the Floating Voice Bubble on the Home tab to use TypeFree AI voice dictation over any keyboard!",
+                    "💡 Love keeping Gboard? After setup, you can also enable the Floating Voice Bubble on the Home tab to use TypeLess AI voice dictation over any keyboard!",
                     "💡 習慣保留系統鍵盤或 Gboard？完成引導後，您也可以在「首頁」開啟「懸浮語音膠囊」，不切鍵盤隨時使用 AI 語音輸入。"
                 ),
                 style = MaterialTheme.typography.bodySmall,

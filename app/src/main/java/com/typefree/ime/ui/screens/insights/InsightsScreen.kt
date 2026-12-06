@@ -735,9 +735,9 @@ private fun InsightsColdStartCard(
 
             Text(
                 text = tr(
-                    "当你开口说话或敲击键盘时，TypeFree 会在本机记录纯数字的表达节奏、语音与键盘比例，以及常用输入场景——不保存任何原文，无痕与密码框自动零计数。",
-                    "As you dictate or type, TypeFree tallies pure numeric metrics on-device — your voice vs. keyboard ratio, 24h rhythm, and active scenes — with zero raw text stored and zero tracking in Incognito or password fields.",
-                    "當你開口說話或敲擊鍵盤時，TypeFree 會在本機記錄純數字的表達節奏、語音與鍵盤比例，以及常用輸入場景——不儲存任何原文，無痕與密碼框自動零計數。"
+                    "当你开口说话或敲击键盘时，TypeLess 会在本机记录纯数字的表达节奏、语音与键盘比例，以及常用输入场景——不保存任何原文，无痕与密码框自动零计数。",
+                    "As you dictate or type, TypeLess tallies pure numeric metrics on-device — your voice vs. keyboard ratio, 24h rhythm, and active scenes — with zero raw text stored and zero tracking in Incognito or password fields.",
+                    "當你開口說話或敲擊鍵盤時，TypeLess 會在本機記錄純數字的表達節奏、語音與鍵盤比例，以及常用輸入場景——不儲存任何原文，無痕與密碼框自動零計數。"
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -830,9 +830,9 @@ private fun InsightsRangeQuietCard(
         )
         Text(
             text = tr(
-                "你在 TypeFree 已累计陪伴 $lifetimeDays 天、共表达 $charsFormatted 字，可切换到「全部」查看完整累计数据。",
-                "You've used TypeFree across $lifetimeDays active days ($charsFormatted chars total). Switch to 'All' to view your full history.",
-                "你在 TypeFree 已累計陪伴 $lifetimeDays 天、共表達 $charsFormatted 字，可切換到「全部」檢視完整累計資料。"
+                "你在 TypeLess 已累计陪伴 $lifetimeDays 天、共表达 $charsFormatted 字，可切换到「全部」查看完整累计数据。",
+                "You've used TypeLess across $lifetimeDays active days ($charsFormatted chars total). Switch to 'All' to view your full history.",
+                "你在 TypeLess 已累計陪伴 $lifetimeDays 天、共表達 $charsFormatted 字，可切換到「全部」檢視完整累計資料。"
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

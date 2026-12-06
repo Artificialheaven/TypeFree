@@ -23,7 +23,7 @@ enum class SttProtocol(val label: String, val shortBadge: String) {
 }
 
 enum class ThemePreference(val label: String) {
-    LIGHT("浅色单色 (TypeFree 经典)"),
+    LIGHT("浅色单色 (TypeLess 经典)"),
     DARK("深色曜石"),
     SYSTEM("跟随系统")
 }
@@ -966,7 +966,7 @@ object DefaultPresets {
 
     fun defaultDictionary(): List<DictionaryEntry> = listOf(
         DictionaryEntry(
-            term = "TypeFree",
+            term = "TypeLess",
             wrongVariants = "太普利斯, type less",
             note = "AI 语音输入产品名",
             source = DictionarySource.MANUAL
