@@ -339,6 +339,29 @@ object TypeFreeIcons {
         }.build()
     }
 
+    /** Diagonal pencil — entry icon of the 编辑快捷键 (Editing Shortcut) top-bar page. */
+    val Pencil: ImageVector by lazy {
+        ImageVector.Builder("Pencil", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                // Pencil body
+                moveTo(4.2f, 19.8f)
+                lineTo(5.3f, 15.1f)
+                lineTo(15.9f, 4.5f)
+                lineTo(19.5f, 8.1f)
+                lineTo(8.9f, 18.7f)
+                close()
+                // Ferrule seam
+                moveTo(13.5f, 6.9f)
+                lineTo(17.1f, 10.5f)
+            }
+        }.build()
+    }
+
     val ReturnEnter: ImageVector by lazy {
         ImageVector.Builder("ReturnEnter", 24.dp, 24.dp, 24f, 24f).apply {
             path(

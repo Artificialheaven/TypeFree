@@ -139,6 +139,7 @@ data class ImeUiState(
     val flypyCandidates: List<FlypyCandidate> = emptyList(),
     val isFlypyCandidateSheetExpanded: Boolean = false,
     val isClipboardOpen: Boolean = false,
+    val isEditingPanelOpen: Boolean = false,
     val isExpressionPanelOpen: Boolean = false,
     val activeExpressionTab: ExpressionTab = ExpressionTab.EMOJI,
     val isToolPanelOpen: Boolean = false,

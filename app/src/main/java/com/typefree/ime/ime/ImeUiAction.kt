@@ -22,6 +22,9 @@ sealed interface ImeUiAction {
     data object DismissSpeakToEdit : ImeUiAction
     data object OpenClipboard : ImeUiAction
     data object CloseClipboard : ImeUiAction
+    data object OpenEditingPanel : ImeUiAction
+    data object CloseEditingPanel : ImeUiAction
+    data class RunEditCommand(val command: EditCommand) : ImeUiAction
     data class OpenExpressionPanel(val tab: ExpressionTab = ExpressionTab.EMOJI) : ImeUiAction
     data object CloseExpressionPanel : ImeUiAction
     data class SelectExpressionTab(val tab: ExpressionTab) : ImeUiAction
@@ -140,4 +143,40 @@ sealed interface ImeUiAction {
     data object SaveSelectionToClipboard : ImeUiAction
     data object EnableClipboard : ImeUiAction
     data object OpenClipboardSettings : ImeUiAction
+}
+
+/**
+ * Editor-manipulation commands emitted by the dedicated 编辑快捷键 (Editing Shortcut) page
+ * that replaces the keyboard body while [ImeUiState.isEditingPanelOpen] is true.
+ */
+enum class EditCommand {
+    /** Insert a literal tab / move focus in the host editor. */
+    TAB,
+
+    /** Select the whole editor content. */
+    SELECT_ALL,
+
+    /** Copy current selection into the system clipboard. */
+    COPY,
+
+    /** Cut current selection into the system clipboard. */
+    CUT,
+
+    /** Paste the system clipboard at the caret. */
+    PASTE,
+
+    /** Move caret to the very beginning of the editor text. */
+    MOVE_TO_START,
+
+    /** Move caret to the very end of the editor text. */
+    MOVE_TO_END,
+
+    /** Delete the character right after the caret. */
+    DELETE_FORWARD,
+
+    /** Selection mode: extend the current selection one character to the left. */
+    EXTEND_SELECTION_LEFT,
+
+    /** Selection mode: extend the current selection one character to the right. */
+    EXTEND_SELECTION_RIGHT
 }

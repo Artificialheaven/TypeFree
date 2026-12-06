@@ -149,8 +149,8 @@ fun KeyboardScreen(
     val resolvedSubPanel = uiState.resolvedVoiceSubPanel
     val isInSubPanel = uiState.tabMode == KeyboardTabMode.VOICE && resolvedSubPanel != VoiceSubPanel.NONE
     val isActiveQwertyGrid = !uiState.isClipboardOpen && !uiState.isExpressionPanelOpen &&
-        !uiState.isToolPanelOpen && !isInSubPanel && !uiState.isArcTranslateActive &&
-        uiState.tabMode == KeyboardTabMode.QWERTY
+        !uiState.isToolPanelOpen && !uiState.isEditingPanelOpen && !isInSubPanel &&
+        !uiState.isArcTranslateActive && uiState.tabMode == KeyboardTabMode.QWERTY
     val fiveKeyBottomRowActive = settings.codetableFiveKeyBottomRow && (
         uiState.activeInputScheme == InputScheme.FLYPY_TABLE ||
             uiState.activeInputScheme == InputScheme.RIME_CUSTOM ||
@@ -225,6 +225,11 @@ fun KeyboardScreen(
                 verticalArrangement = Arrangement.spacedBy(if (isActiveQwertyGrid) 2.dp else 4.dp)
             ) {
                 when {
+                    uiState.isEditingPanelOpen -> EditingShortcutPanel(
+                        onClose = { onAction(ImeUiAction.CloseEditingPanel) },
+                        onHideKeyboard = onHideKeyboard,
+                        onAction = onAction
+                    )
                     uiState.isClipboardOpen -> ClipboardKeyboardPanel(
                         items = clipboardItems, clipboardEnabled = settings.clipboardEnabled,
                         selectedEditorText = uiState.rawSelectedText, onPasteText = onPasteClipboardText,
@@ -350,6 +355,7 @@ fun KeyboardScreen(
                                     activeStyle = activeStyle,
                                     isAutoMatched = isAutoMatched,
                                     onToggleToolPanel = onToggleToolPanel,
+                                    onOpenEditingPanel = { onAction(ImeUiAction.OpenEditingPanel) },
                                     onSelectTabMode = onSelectTabMode,
                                     onOpenHelpMeWrite = onOpenHelpMeWrite,
                                     onToggleFlypyLanguageMode = onToggleFlypyLanguageMode,

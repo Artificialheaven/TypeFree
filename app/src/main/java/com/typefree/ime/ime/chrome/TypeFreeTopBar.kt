@@ -159,6 +159,7 @@ object TopBarSlotPolicy {
 
     const val MIN_INLINE_BANNER_WIDTH_DP = 72f
     private const val WIDTH_TOOL_BUTTON_DP = 28f
+    private const val WIDTH_EDIT_BUTTON_DP = 28f // 编辑快捷键 entry, same 28dp circular cap as ⊞
     private const val WIDTH_SMALL_ICON_SLOT_DP = 31f // 26dp icon + 5dp gap
     private const val WIDTH_INCOGNITO_BADGE_DP = 52f
     private const val WIDTH_GAP_BETWEEN_CLUSTERS_DP = 6f
@@ -234,9 +235,11 @@ object TopBarSlotPolicy {
         val fullAskAiSlot = (measuredAskAiFullDp ?: if (isEn) 56f else 52f) + pillGap
         val smallIconSlot = 30f
 
+        // Left cluster budget: [⊞ 快捷控制] + [✏️ 编辑] + [↶ 撤回] (+ incognito badge) — max 3 slots.
+        // The 📋 clipboard button moved to the right cluster, so it is no longer counted here.
         val leftFixedWidth = WIDTH_TOOL_BUTTON_DP +
+            (WIDTH_EDIT_BUTTON_DP + pillGap) +
             (if (showUndoButton) smallIconSlot else 0f) +
-            (if (effectiveClipboardIcon) smallIconSlot else 0f) +
             (if (isIncognito) WIDTH_INCOGNITO_BADGE_DP else 0f) +
             WIDTH_GAP_BETWEEN_CLUSTERS_DP
 
@@ -258,7 +261,9 @@ object TopBarSlotPolicy {
         var compactPen = false
 
         fun rightClusterWidth(): Float {
+            // [📋] + [🔍 问AI] + [✍️ 帮写] + [🎤 语音]
             var w = voiceWidth
+            if (showClipboardButton) w += smallIconSlot
             if (showPen) w += if (compactPen) compactIconSlot else fullPenSlot
             if (showAskAi) w += if (compactAskAi) compactIconSlot else fullAskAiSlot
             return w
@@ -323,6 +328,38 @@ fun TopBarToolPanelButton(
     }
 }
 
+/**
+ * Permanent 28.dp entry of the 编辑快捷键 (Editing Shortcut) page.
+ * Slot order in the left cluster: [⊞ 快捷控制] → [✏️ 编辑] → [↶ 撤回].
+ */
+@Composable
+fun TopBarEditIconButton(
+    isOpen: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalTypeFreeKeyboardPalette.current
+    val bgColor = if (isOpen) palette.primaryMicSolid else palette.keyCapBg
+    val borderColor = if (isOpen) Color.Transparent else palette.keyBorder
+    val iconTint = if (isOpen) palette.onPrimaryMic else palette.keyTextPrimary
+
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(1.dp, borderColor, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = TypeFreeIcons.Pencil,
+            contentDescription = if (isOpen) "收起编辑快捷键" else "编辑快捷键",
+            tint = iconTint,
+            modifier = Modifier.size(14.dp)
+        )
+    }
+}
+
 @Composable
 fun TypeFreeTopBar(
     uiState: ImeUiState,
@@ -330,6 +367,7 @@ fun TypeFreeTopBar(
     activeStyle: ToneStyle,
     isAutoMatched: Boolean,
     onToggleToolPanel: () -> Unit,
+    onOpenEditingPanel: () -> Unit = {},
     onSelectTabMode: (KeyboardTabMode) -> Unit,
     onOpenHelpMeWrite: () -> Unit,
     onToggleFlypyLanguageMode: () -> Unit,
@@ -597,19 +635,20 @@ fun TypeFreeTopBar(
                 onClick = onToggleToolPanel
             )
 
+            // 0. Dedicated 编辑快捷键 page entry (快捷控制 → 编辑 → 撤回, left cluster capped at 3)
+            TopBarEditIconButton(
+                isOpen = uiState.isEditingPanelOpen,
+                onClick = onOpenEditingPanel
+            )
+
             // 1. Always-visible Undo button when undoSnapshot != null (never swallowed by freshClip!)
             if (slotState.showUndoButton) {
                 TopBarUndoIconButton(onClick = onPerformUndo)
             }
 
-            // 2. Permanent 1-Tap 26.dp Clipboard Button ([📋]) with green badge dot on fresh clip
-            if (showClipboardBtn) {
-                TopBarClipboardIconButton(
-                    isOpen = uiState.isClipboardOpen,
-                    hasFreshClip = freshClip != null,
-                    onClick = onToggleClipboard
-                )
-            }
+            // NOTE: the permanent 26.dp Clipboard button (📋) now lives in the RIGHT cluster
+            // (`右边一个` + 帮写 + 语音) so the left cluster stays at max 3 slots:
+            // [⊞ 快捷控制] [✏️ 编辑] [↶ 撤回].
 
             // In VOICE / TRANSLATE / ToolPanel mode, render [✍️ 帮写/改写] on the left
             if (!isQwertyRightCluster && slotState.showVoicePenPill) {
@@ -906,6 +945,13 @@ fun TypeFreeTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                if (qwertyPlan.showClipboardIconButton) {
+                    TopBarClipboardIconButton(
+                        isOpen = uiState.isClipboardOpen,
+                        hasFreshClip = freshClip != null,
+                        onClick = onToggleClipboard
+                    )
+                }
                 if (qwertyPlan.showRightAskAi) {
                     TopBarAskAiPill(
                         isSelectionActive = uiState.rawSelectedText.isNotBlank(),
@@ -929,6 +975,19 @@ fun TypeFreeTopBar(
                 )
             }
         } else {
+            // Non-QWERTY (VOICE / TRANSLATE / tool panel): [📋] + 2-segment mode capsule.
+            // The clipboard icon used to sit in the left cluster; it now lives on the right side.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (showClipboardBtn) {
+                    TopBarClipboardIconButton(
+                        isOpen = uiState.isClipboardOpen,
+                        hasFreshClip = freshClip != null,
+                        onClick = onToggleClipboard
+                    )
+                }
             Row(
                 modifier = Modifier
                     .height(30.dp)
@@ -996,6 +1055,7 @@ fun TypeFreeTopBar(
                         maxLines = 1
                     )
                 }
+            }
             }
         }
         }

@@ -7,6 +7,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import kotlin.math.abs
+import com.typefree.core.ime.editor.EditorSelectionPlanner
 import com.typefree.core.ime.enhancer.CodetableCodeDeriver
 import com.typefree.core.ime.enhancer.PhraseSuggestion
 import com.typefree.core.ime.enhancer.SafeMathEvaluator
@@ -1634,5 +1635,111 @@ class TypingController(
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
             }
         }
+    }
+
+    // ===================== 编辑快捷键 (Editing Shortcut) page =====================
+
+    /** Anchor pinned while the page's 选择 mode extends a selection; -1 when unknown. */
+    private var editSelectionAnchor: Int = -1
+
+    fun handleEditCommand(command: EditCommand) {
+        dismissT9QuickPunctuation()
+        if (isComposing) flushFlypyComposing()
+        val ic = host.currentInputConnection() ?: return
+        when (command) {
+            EditCommand.TAB -> {
+                host.performTieredHaptic(HapticTier.CURSOR_TICK)
+                editSelectionAnchor = -1
+                sendKey(ic, KeyEvent.KEYCODE_TAB)
+            }
+            EditCommand.SELECT_ALL -> {
+                host.performTieredHaptic(HapticTier.CURSOR_TICK)
+                editSelectionAnchor = -1
+                val handled = runCatching { ic.performContextMenuAction(android.R.id.selectAll) }
+                    .getOrDefault(false)
+                if (!handled) {
+                    val snapshot = currentSelectionSnapshot(ic) ?: return
+                    val selection = EditorSelectionPlanner.selectAll(snapshot.second)
+                    runCatching { ic.setSelection(selection.start, selection.end) }
+                }
+            }
+            EditCommand.COPY -> {
+                host.performTieredHaptic(HapticTier.CURSOR_TICK)
+                runCatching { ic.performContextMenuAction(android.R.id.copy) }
+            }
+            EditCommand.CUT -> {
+                host.performTieredHaptic(HapticTier.CURSOR_TICK)
+                runCatching { ic.performContextMenuAction(android.R.id.cut) }
+                editSelectionAnchor = -1
+            }
+            // PASTE needs the system clipboard; the service handles it before delegating here.
+            EditCommand.PASTE -> Unit
+            EditCommand.MOVE_TO_START -> moveCaretToBoundary(ic, toEnd = false)
+            EditCommand.MOVE_TO_END -> moveCaretToBoundary(ic, toEnd = true)
+            EditCommand.DELETE_FORWARD -> deleteForwardAtCaret(ic)
+            EditCommand.EXTEND_SELECTION_LEFT -> extendEditSelection(ic, delta = -1)
+            EditCommand.EXTEND_SELECTION_RIGHT -> extendEditSelection(ic, delta = 1)
+        }
+        host.recordManualEditTouch()
+    }
+
+    private fun sendKey(ic: InputConnection, keyCode: Int) {
+        runCatching {
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        }
+    }
+
+    /** @return current selection snapshot paired with the editor text length. */
+    private fun currentSelectionSnapshot(
+        ic: InputConnection
+    ): Pair<EditorSelectionPlanner.EditorSelection, Int>? {
+        val extracted = runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull() ?: return null
+        val text = extracted.text ?: return null
+        val length = text.length
+        return EditorSelectionPlanner.fromSelection(
+            extracted.selectionStart,
+            extracted.selectionEnd,
+            length
+        ) to length
+    }
+
+    private fun moveCaretToBoundary(ic: InputConnection, toEnd: Boolean) {
+        host.performTieredHaptic(HapticTier.CURSOR_TICK)
+        editSelectionAnchor = -1
+        val snapshot = currentSelectionSnapshot(ic) ?: return
+        val selection = EditorSelectionPlanner.moveCaretTo(snapshot.second, toEnd)
+        runCatching { ic.setSelection(selection.start, selection.end) }
+    }
+
+    private fun extendEditSelection(ic: InputConnection, delta: Int) {
+        host.performTieredHaptic(HapticTier.CURSOR_TICK)
+        val snapshot = currentSelectionSnapshot(ic) ?: return
+        val (current, length) = snapshot
+        val anchor = if (editSelectionAnchor in 0..length) {
+            editSelectionAnchor
+        } else {
+            EditorSelectionPlanner.anchorOf(current.anchor, current.caret, length)
+        }
+        val next = EditorSelectionPlanner.extendSelection(
+            current = EditorSelectionPlanner.EditorSelection(anchor, current.caret),
+            delta = delta,
+            editorLength = length
+        )
+        editSelectionAnchor = next.anchor
+        runCatching { ic.setSelection(next.start, next.end) }
+    }
+
+    private fun deleteForwardAtCaret(ic: InputConnection) {
+        host.performTieredHaptic(HapticTier.CURSOR_TICK)
+        val snapshot = currentSelectionSnapshot(ic)
+        if (snapshot != null) {
+            val count = EditorSelectionPlanner.forwardDeleteLength(snapshot.first, snapshot.second)
+            if (count != null) {
+                val handled = runCatching { ic.deleteSurroundingText(0, count) }.getOrDefault(false)
+                if (handled) return
+            }
+        }
+        sendKey(ic, KeyEvent.KEYCODE_FORWARD_DEL)
     }
 }

@@ -365,6 +365,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 it.copy(
                     isClipboardOpen = false,
                     isExpressionPanelOpen = false,
+                    isEditingPanelOpen = false,
                     isToolPanelOpen = false,
                     isToolPanelHeightExpanded = false,
                     isToolPanelSchemeExpanded = false,
@@ -760,6 +761,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 isHistoryDrawerOpen = false,
                 isClipboardOpen = false,
                 isExpressionPanelOpen = false,
+                isEditingPanelOpen = false,
                 isToolPanelOpen = false,
                 isToolPanelHeightExpanded = false,
                 isToolPanelSchemeExpanded = false,
@@ -897,6 +899,9 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
             ImeUiAction.DismissSpeakToEdit -> voiceController.dismissSpeakToEditForTurn()
             ImeUiAction.OpenClipboard -> openClipboardPanel()
             ImeUiAction.CloseClipboard -> closeClipboardPanel()
+            ImeUiAction.OpenEditingPanel -> openEditingPanel()
+            ImeUiAction.CloseEditingPanel -> closeEditingPanel()
+            is ImeUiAction.RunEditCommand -> runEditCommand(action.command)
             is ImeUiAction.OpenExpressionPanel -> openExpressionPanel(action.tab)
             ImeUiAction.CloseExpressionPanel -> closeExpressionPanel()
             is ImeUiAction.SelectExpressionTab -> selectExpressionTab(action.tab)
@@ -1088,6 +1093,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 isStylePickerExpanded = false,
                 isClipboardOpen = false,
                 isExpressionPanelOpen = false,
+                isEditingPanelOpen = false,
                 isToolPanelOpen = false,
                 isToolPanelHeightExpanded = false,
                 flypyComposingCode = "",
@@ -1595,6 +1601,49 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
         _imeState.update { it.copy(isClipboardOpen = false) }
     }
 
+    /** 编辑快捷键 page: exclusivity with the other take-over panels. */
+    private fun openEditingPanel() {
+        performKeyFeedback(strong = false)
+        if (_imeState.value.isFlypyComposing) {
+            typingController.resetComposing()
+        } else {
+            typingController.onPanelSwitched()
+        }
+        voiceController.stopRecordingOnTabSwitchOrWindowHidden()
+        _imeState.update { prev ->
+            prev.copy(
+                isEditingPanelOpen = true,
+                isClipboardOpen = false,
+                isExpressionPanelOpen = false,
+                isToolPanelOpen = false,
+                isToolPanelHeightExpanded = false,
+                voicePhase = if (prev.voicePhase is VoicePhase.Recording) VoicePhase.Idle else prev.voicePhase,
+                isStylePickerExpanded = false,
+                isPunctuationStripOpen = false
+            )
+        }
+    }
+
+    private fun closeEditingPanel() {
+        performKeyFeedback(strong = false)
+        _imeState.update { it.copy(isEditingPanelOpen = false) }
+    }
+
+    /** Routes a 编辑快捷键 page button to the editor. PASTE needs the system clipboard, handled here. */
+    private fun runEditCommand(command: EditCommand) {
+        if (command == EditCommand.PASTE) {
+            performKeyFeedback(strong = false)
+            val text = readSystemClipboardText()
+            if (text.isBlank()) {
+                showQuickActionToast("剪贴板为空")
+            } else {
+                pasteFromClipboard(text)
+            }
+            return
+        }
+        typingController.handleEditCommand(command)
+    }
+
     private fun openExpressionPanel(tab: ExpressionTab) {
         performKeyFeedback(strong = false)
         typingController.dismissT9QuickPunctuation()
@@ -1609,6 +1658,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 isExpressionPanelOpen = true,
                 activeExpressionTab = tab,
                 isClipboardOpen = false,
+                isEditingPanelOpen = false,
                 isToolPanelOpen = false,
                 isToolPanelHeightExpanded = false,
                 voicePhase = if (prev.voicePhase is VoicePhase.Recording) VoicePhase.Idle else prev.voicePhase,
@@ -1752,6 +1802,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 isToolPanelDoublePinyinSubOpen = if (willOpen) prev.isToolPanelDoublePinyinSubOpen else false,
                 isClipboardOpen = false,
                 isExpressionPanelOpen = false,
+                isEditingPanelOpen = false,
                 voicePhase = if (willOpen && prev.voicePhase is VoicePhase.Recording) VoicePhase.Idle else prev.voicePhase,
                 isStylePickerExpanded = false,
                 isPunctuationStripOpen = false
