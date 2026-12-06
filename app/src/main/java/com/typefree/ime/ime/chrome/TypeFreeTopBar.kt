@@ -263,7 +263,6 @@ object TopBarSlotPolicy {
         fun rightClusterWidth(): Float {
             // [📋] + [🔍 问AI] + [✍️ 帮写] + [🎤 语音]
             var w = voiceWidth
-            if (showClipboardButton) w += smallIconSlot
             if (showPen) w += if (compactPen) compactIconSlot else fullPenSlot
             if (showAskAi) w += if (compactAskAi) compactIconSlot else fullAskAiSlot
             return w
@@ -288,9 +287,15 @@ object TopBarSlotPolicy {
             showPen = false
         }
 
+        // Phase 3: the 📋 clipboard icon is the lowest-priority right-cluster element (the same
+        // action is reachable from the ⊞ tool panel), so it is the first thing dropped on
+        // microscopic widths — keeping 问AI / 帮写 / 语音 reachable without overlap.
+        val clipboardFits = effectiveClipboardIcon &&
+            leftFixedWidth + rightClusterWidth() + smallIconSlot <= availableWidthDp
+
         return QwertyTopBarLayoutPlan(
             bannerTakesOverMiddle = false,
-            showClipboardIconButton = showClipboardButton,
+            showClipboardIconButton = clipboardFits,
             showRightAskAi = showAskAi,
             showRightVoicePen = showPen,
             showLeftInlineBanner = false,
