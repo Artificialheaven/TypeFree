@@ -142,7 +142,6 @@ fun KeyboardScreen(
     onToggleManualIncognito: () -> Unit = { onAction(ImeUiAction.ToggleManualIncognito) },
     onSelectPredictionCandidate: (Int) -> Unit = { onAction(ImeUiAction.SelectPredictionCandidate(it)) },
     onSelectAiCompletion: (String) -> Unit = { onAction(ImeUiAction.SelectAiCompletion(it)) },
-    onSelectAiWordSuggestion: (String) -> Unit = { onAction(ImeUiAction.SelectAiWordSuggestion(it)) },
     onDismissPredictions: () -> Unit = { onAction(ImeUiAction.DismissPredictions) }
 ) {
     val palette = LocalTypeFreeKeyboardPalette.current
@@ -322,9 +321,7 @@ fun KeyboardScreen(
                                     onBlockCandidate = { onAction(ImeUiAction.BlockCandidate(it)) },
                                     isOrqDateActive = uiState.isOrqDateActive, orqDateOffsetDays = uiState.orqDateOffsetDays,
                                     onStepOrqDate = { delta -> onAction(ImeUiAction.StepOrqDate(delta)) },
-                                    emojiSuggestions = uiState.composingEmojiSuggestions, onSelectEmojiSuggestion = { onAction(ImeUiAction.SelectComposingEmoji(it)) },
-                                    aiWordSuggestion = uiState.aiWordSuggestion,
-                                    onSelectAiWordSuggestion = { text -> onSelectAiWordSuggestion(text) }
+                                    emojiSuggestions = uiState.composingEmojiSuggestions, onSelectEmojiSuggestion = { onAction(ImeUiAction.SelectComposingEmoji(it)) }, aiWordSuggestion = uiState.aiWordSuggestion, onSelectAiWordSuggestion = { onAction(ImeUiAction.SelectAiWordSuggestion(it)) }
                                 )
 
                                 !uiState.isToolPanelOpen && uiState.isT9QuickPunctuationOpen -> T9QuickPunctuationBar(
