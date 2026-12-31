@@ -518,7 +518,7 @@ class AiWordPredictionTest {
 
             // Compose "nihao": no dictionary hit, preview candidate only; AI pinyin chip appears
             for (ch in "nihao") {
-                controller.commitQwertyChar(ch)
+                controller.commitQwertyChar(ch.toString())
             }
             assertTrue(host.stateFlow.value.isFlypyComposing)
             assertEquals("nihao", host.stateFlow.value.flypyComposingCode)
