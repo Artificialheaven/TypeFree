@@ -412,7 +412,9 @@ fun CandidateStrip(
     orqDateOffsetDays: Int = 0,
     onStepOrqDate: ((Int) -> Unit)? = null,
     emojiSuggestions: List<String> = emptyList(),
-    onSelectEmojiSuggestion: ((String) -> Unit)? = null
+    onSelectEmojiSuggestion: ((String) -> Unit)? = null,
+    aiWordSuggestion: String? = null,
+    onSelectAiWordSuggestion: ((String) -> Unit)? = null
 ) {
     val palette = LocalTypeFreeKeyboardPalette.current
     val metrics = LocalKeyboardMetrics.current
@@ -518,7 +520,56 @@ fun CandidateStrip(
             }
         }
 
-        // 2.5 Optional `orq` Date Offset Stepper Buttons (`[-1天]` `[+1天]`)
+        // 2.6 Local-SLM pinyin current-word suggestion (`✦ 你好`): tap to accept the predicted word
+        val cleanAiWord = aiWordSuggestion?.trim().orEmpty()
+        if (cleanAiWord.isNotEmpty()) {
+            val aiWordFeedback = LocalKeyFeedbackTrigger.current
+            val aiWordView = LocalView.current
+            val aiWordShape = RoundedCornerShape(8.dp)
+            val singleLineAiWord = cleanAiWord.replace('\n', ' ')
+            val aiWordPreview = if (singleLineAiWord.length > 12) {
+                singleLineAiWord.take(12) + "…"
+            } else {
+                singleLineAiWord
+            }
+            Box(
+                modifier = Modifier
+                    .height(metrics.candidateChipHeight)
+                    .widthIn(min = 36.dp)
+                    .clip(aiWordShape)
+                    .background(TypeFreeEmerald.copy(alpha = if (palette.isDark) 0.16f else 0.12f))
+                    .border(
+                        width = 1.dp,
+                        color = TypeFreeEmerald.copy(alpha = 0.72f),
+                        shape = aiWordShape
+                    )
+                    .clickable {
+                        aiWordFeedback.onTouchFeedback(
+                            HapticTier.CANDIDATE_TAP,
+                            aiWordView,
+                            KeySoundType.STANDARD,
+                            true
+                        )
+                        onSelectAiWordSuggestion?.invoke(cleanAiWord)
+                    }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "✦ $aiWordPreview",
+                    style = TextStyle(
+                        color = if (palette.isDark) Color(0xFF6EE7B7) else Color(0xFF047857),
+                        fontSize = (metrics.candidateFontSizeSp - 1.5f).sp,
+                        lineHeight = (metrics.candidateFontSizeSp).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+
+        // 2.7 Optional `orq` Date Offset Stepper Buttons (`[-1天]` `[+1天]`)
         if (isOrqDateActive) {
             val stepActiveBorder = if (orqDateOffsetDays != 0) {
                 TypeFreeEmerald.copy(alpha = 0.72f)

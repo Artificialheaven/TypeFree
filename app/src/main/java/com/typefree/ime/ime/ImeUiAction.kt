@@ -119,6 +119,7 @@ sealed interface ImeUiAction {
     data class SelectComposingEmoji(val glyph: String) : ImeUiAction
     data class SelectPostCommitEmoji(val glyph: String) : ImeUiAction
     data class SelectAiCompletion(val text: String) : ImeUiAction
+    data class SelectAiWordSuggestion(val text: String) : ImeUiAction
     data object DismissPredictions : ImeUiAction
     data class RunEditorShortcut(val action: EditorShortcutAction) : ImeUiAction
     data class InsertPairedSymbol(val left: String, val right: String) : ImeUiAction

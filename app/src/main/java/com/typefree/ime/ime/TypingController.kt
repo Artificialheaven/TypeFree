@@ -31,11 +31,14 @@ import com.typefree.ime.ime.expression.EmojiSuggestionEngine
 import com.typefree.ime.ime.expression.ExpressionCatalog
 import com.typefree.ime.ime.flypy.FlypyDictionary
 import com.typefree.ime.ime.predict.AiSentenceCompleter
+import com.typefree.ime.ime.predict.AiWordPredictor
 import com.typefree.ime.ime.predict.EnglishWordSuggester
 import com.typefree.ime.ime.predict.PassiveCalculatorHelper
 import com.typefree.ime.ime.predict.PredictionCoordinator
 import com.typefree.ime.ime.predict.PredictionStore
 import com.typefree.ime.ime.predict.StaticPredictor
+import com.typefree.ime.ime.predict.WordPredictionExecutor
+import com.typefree.ime.ime.predict.WordPredictionKind
 import com.typefree.ime.network.AiPipelineEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +98,7 @@ class TypingController(
     val predictionStore: PredictionStore = PredictionStore.fromContextOrInMemory { host as? Context },
     val staticPredictor: StaticPredictor = StaticPredictor(),
     aiSentenceCompleter: AiSentenceCompleter? = null,
+    aiWordPredictorOverride: AiWordPredictor? = null,
     predictionIdleDismissMs: Long = PredictionCoordinator.IDLE_DISMISS_MS,
     private val settingsOverride: (() -> AppSettings)? = null,
     private val clock: () -> Long = { System.currentTimeMillis() },
@@ -170,6 +174,30 @@ class TypingController(
         }
     )
 
+    private val aiWordPredictorInjected: Boolean = aiWordPredictorOverride != null
+
+    val aiWordPredictor: AiWordPredictor = aiWordPredictorOverride ?: AiWordPredictor(
+        scope = host.scope,
+        executor = WordPredictionExecutor { kind, settings, activeStyle, contextBeforeCursor, pinyinInput, targetAppName ->
+            when (kind) {
+                WordPredictionKind.PINYIN_WORD -> host.aiEngine.completePinyinWord(
+                    settings = settings,
+                    activeStyle = activeStyle,
+                    contextBeforeCursor = contextBeforeCursor,
+                    pinyinInput = pinyinInput,
+                    targetAppName = targetAppName
+                )
+                WordPredictionKind.NEXT_WORD -> host.aiEngine.completeNextWord(
+                    settings = settings,
+                    activeStyle = activeStyle,
+                    contextBeforeCursor = contextBeforeCursor,
+                    targetAppName = targetAppName
+                )
+            }
+        },
+        onCancelRemote = { host.aiEngine.cancelActiveLocalCompletion() }
+    )
+
     val predictionCoordinator: PredictionCoordinator = PredictionCoordinator(
         scope = host.scope,
         stateFlow = host.stateFlow,
@@ -182,8 +210,27 @@ class TypingController(
         predictionStore = predictionStore,
         staticPredictor = staticPredictor,
         aiSentenceCompleter = aiCompleter,
+        aiWordPredictor = aiWordPredictor,
+        aiWordPredictionAvailable = {
+            aiWordPredictorInjected || host.aiEngine.hasLocalWordModel(safeSettings())
+        },
         idleDismissMs = predictionIdleDismissMs
     )
+
+    /**
+     * Re-evaluates pinyin current-word prediction from the latest [ImeUiState].
+     * Must only be called while no post-commit next-word request is pending/active
+     * (i.e. right after committing text, next-word prediction is scheduled by
+     * [PredictionCoordinator.onWordCommitted] instead of this refresh).
+     */
+    private fun refreshWordPredictionFromUi() {
+        val uiSnap = host.stateFlow.value
+        predictionCoordinator.onComposingInputChanged(
+            isComposing = uiSnap.isFlypyComposing,
+            composingCode = uiSnap.flypyComposingCode,
+            preeditDisplay = uiSnap.preeditDisplay
+        )
+    }
 
     private fun safeSettings(): AppSettings {
         return settingsOverride?.invoke()
@@ -493,6 +540,7 @@ class TypingController(
                 } else {
                     predictionCoordinator.dismissPredictions(resetChain = false)
                 }
+                refreshWordPredictionFromUi()
             }
             EngineResult.PassThrough -> {
                 syncEngineStateToUi()
@@ -501,6 +549,7 @@ class TypingController(
                 } else {
                     predictionCoordinator.dismissPredictions(resetChain = false)
                 }
+                refreshWordPredictionFromUi()
             }
             is EngineResult.Commit -> {
                 val stillComposing = result.remainComposing || isComposing
@@ -529,6 +578,12 @@ class TypingController(
                     predictionCoordinator.onComposingStarted()
                 } else {
                     predictionCoordinator.dismissPredictions(resetChain = false)
+                }
+                // Keep pinyin current-word prediction in sync with the remaining composing code.
+                // When the commit completed a word (not composing anymore), next-word prediction
+                // has already been scheduled by onWordCommitted; do not cancel it here.
+                if (result.text.isEmpty() || stillComposing) {
+                    refreshWordPredictionFromUi()
                 }
             }
         }
@@ -972,6 +1027,7 @@ class TypingController(
                 composingEmojiSuggestions = emptyList(),
                 postCommitEmojiSuggestions = emptyList(),
                 aiCompletionSuggestion = null,
+                aiWordSuggestion = null,
                 englishSuggestions = emptyList(),
                 englishSuggestionReplaceLength = 0
             )
@@ -1250,6 +1306,36 @@ class TypingController(
         )
     }
 
+    /**
+     * Accepts a local-SLM word prediction: either the pinyin current word
+     * (`nihao` -> `你好`) or the next word predicted from committed context
+     * (`我今天很` -> `开心`). Commits the word and immediately chains the next prediction.
+     */
+    fun selectAiWordSuggestion(text: String) {
+        val suggestion = text.trim()
+        if (suggestion.isEmpty()) return
+        dismissT9QuickPunctuation()
+        host.performKeyFeedback(strong = true)
+        if (activeEngine.state.value.isComposing) {
+            activeEngine.clear()
+            syncEngineStateToUi()
+        }
+        predictionCoordinator.dismissPredictions(resetChain = true)
+        host.commitDirectText(
+            text = suggestion,
+            recordUndo = true,
+            markManualEdit = true,
+            playFeedback = false
+        )
+        recordPredictionHitIfEligible(savedKeys = suggestion.length.coerceAtLeast(1))
+        predictionCoordinator.onWordCommitted(
+            committedText = suggestion,
+            isComposing = false
+        )
+        refreshPostCommitEmojiSuggestions(suggestion)
+        refreshPassiveMathSuggestion()
+    }
+
     fun dismissPredictions() {
         host.performKeyFeedback(strong = false)
         predictionCoordinator.dismissPredictions(resetChain = false)
@@ -1372,6 +1458,7 @@ class TypingController(
             if (result != EngineResult.PassThrough) {
                 host.performKeyFeedback(strong = false)
                 syncEngineStateToUi()
+                refreshWordPredictionFromUi()
                 return
             }
         }

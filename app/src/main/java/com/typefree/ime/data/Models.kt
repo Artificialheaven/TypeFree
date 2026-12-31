@@ -818,6 +818,7 @@ data class AppSettings(
     val keycapBadgeMode: KeycapBadgeMode = KeycapBadgeMode.SWIPE_UP,
     val predictionEnabled: Boolean = true,
     val aiCompletionEnabled: Boolean = false,
+    val aiWordPredictionEnabled: Boolean = true, // 本地小模型词联想：输入拼音联想当前词 + 停顿后补下一个词（仅本机 SLM，无痕/密码框不触发）
     val manualIncognitoMode: Boolean = false, // 手动无痕模式开关（开启后强制阻断个人词库/预测/剪贴板/历史音频）
     val inputStatsEnabled: Boolean = true, // 端侧纯数字表达统计开关（仅按日累计纯数字，0正文；无痕/密码框自动跳过）
     val onboardingCompleted: Boolean = false, // 首次安装 4 步引导完成标记（老版本升级自动置 true）

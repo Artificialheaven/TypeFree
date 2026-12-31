@@ -37,6 +37,7 @@ import com.typefree.ime.data.UnifiedProviderCatalog
 import com.typefree.ime.data.VoiceIntentMode
 import com.typefree.ime.data.stats.TokenUsage
 import com.typefree.ime.i18n.AppStrings
+import com.typefree.ime.ime.predict.AiWordPredictor
 import com.typefree.ime.localai.GenRequest
 import com.typefree.ime.localai.LocalAiServiceClient
 import com.typefree.ime.localai.LocalModelRegistry
@@ -2390,6 +2391,149 @@ class AiPipelineEngine(
             throw e
         } catch (t: Throwable) {
             Result.failure(t)
+        }
+    }
+
+    /**
+     * Returns `true` when an installed on-device SLM is available for local word prediction.
+     * Purely a registry check: no network, no cloud routing, no offline-mode requirement (a local
+     * model that is installed and whose runtime engine is present can always be used locally).
+     */
+    fun hasLocalWordModel(settings: AppSettings): Boolean {
+        return resolveLocalWordModelId(settings) != null
+    }
+
+    private fun resolveLocalWordModelId(settings: AppSettings): String? {
+        val registry = localModelRegistry ?: return null
+        val snapshot = currentRegistrySnapshot()
+        if (!snapshot.slmEngineAvailable) return null
+        val preferred = settings.offlineConfig.selectedSlmModelId
+        if (!preferred.isNullOrBlank() &&
+            snapshot.isInstalled(preferred) &&
+            registry.getInstalledModelDir(preferred) != null
+        ) {
+            return preferred
+        }
+        return OfflineModelCatalog.slmModels
+            .asSequence()
+            .map { it.id }
+            .filter { it != preferred }
+            .firstOrNull { snapshot.isInstalled(it) && registry.getInstalledModelDir(it) != null }
+    }
+
+    /**
+     * Local-only next-word prediction: given committed text before the cursor
+     * (`我今天很`), returns the single word that most naturally follows (`开心`).
+     * Never touches the network; returns `Result.success("")` when no local SLM/model is
+     * available or the model output is unusable.
+     */
+    suspend fun completeNextWord(
+        settings: AppSettings,
+        activeStyle: ToneStyle,
+        contextBeforeCursor: String,
+        targetAppName: String = ""
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val clippedContext = contextBeforeCursor.takeLast(AiWordPredictor.MAX_CONTEXT_CHARS).trimEnd()
+        if (clippedContext.isEmpty()) {
+            return@withContext Result.success("")
+        }
+        val modelId = resolveLocalWordModelId(settings) ?: return@withContext Result.success("")
+        try {
+            val prompt = LocalPromptTemplates.buildNextWordPrompt(
+                cursorBeforeContext = clippedContext,
+                toneHint = activeStyle.name,
+                appName = targetAppName
+            )
+            completeLocalWordPrompt(
+                modelId = modelId,
+                taskName = "next_word",
+                prompt = prompt,
+                clippedContext = clippedContext,
+                pinyinInput = ""
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /**
+     * Local-only pinyin current-word prediction: given the pinyin being composed
+     * (`nihao`), returns the Chinese word the user is most likely typing (`你好`).
+     * Never touches the network; returns `Result.success("")` when no local SLM/model is
+     * available or the model output is unusable.
+     */
+    suspend fun completePinyinWord(
+        settings: AppSettings,
+        activeStyle: ToneStyle,
+        contextBeforeCursor: String,
+        pinyinInput: String,
+        targetAppName: String = ""
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val cleanPinyin = AiWordPredictor.normalizePinyinInput(pinyinInput)
+        if (cleanPinyin.isEmpty()) {
+            return@withContext Result.success("")
+        }
+        val modelId = resolveLocalWordModelId(settings) ?: return@withContext Result.success("")
+        try {
+            val clippedContext = contextBeforeCursor.takeLast(AiWordPredictor.MAX_CONTEXT_CHARS).trimEnd()
+            val prompt = LocalPromptTemplates.buildPinyinWordPrompt(
+                pinyinInput = cleanPinyin,
+                cursorBeforeContext = clippedContext,
+                toneHint = activeStyle.name,
+                appName = targetAppName
+            )
+            completeLocalWordPrompt(
+                modelId = modelId,
+                taskName = "pinyin_word",
+                prompt = prompt,
+                clippedContext = clippedContext,
+                pinyinInput = cleanPinyin
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    private suspend fun completeLocalWordPrompt(
+        modelId: String,
+        taskName: String,
+        prompt: LocalPromptPair,
+        clippedContext: String,
+        pinyinInput: String
+    ): Result<String> {
+        val client = localAiClient ?: return Result.success("")
+        if (!client.isServiceAlive.value) {
+            val revived = client.ensureAlive(timeoutMs = 2_000L)
+            if (revived) {
+                localModelRegistry?.updateLocalServiceAlive(true)
+            }
+        }
+        val currentJob = coroutineContext[Job]
+        activeLocalCompletionJob.set(currentJob)
+        try {
+            val localRes = executeLocalSlmPrompt(
+                modelId = modelId,
+                taskName = taskName,
+                prompt = prompt,
+                temperature = 0.15f,
+                priority = PRIORITY_COMPLETION,
+                incognito = false
+            )
+            if (localRes.isFailure) {
+                return Result.success("")
+            }
+            val cleaned = AiWordPredictor.cleanWordSuggestion(
+                rawOutput = cleanModelOutput(localRes.getOrThrow().text),
+                contextBeforeCursor = clippedContext,
+                pinyinInput = pinyinInput
+            )
+            return Result.success(cleaned)
+        } finally {
+            activeLocalCompletionJob.compareAndSet(currentJob, null)
         }
     }
 

@@ -175,6 +175,8 @@ data class ImeUiState(
     val postCommitEmojiSuggestions: List<String> = emptyList(),
     val predictionCandidates: List<FlypyCandidate> = emptyList(),
     val aiCompletionSuggestion: String? = null,
+    /** Local-SLM word suggestion while composing pinyin (`ni hao` -> `你好`), shown in the candidate strip. */
+    val aiWordSuggestion: String? = null,
     val isIncognitoMode: Boolean = false,
     val activeHeightLevel: Int = KeyboardMetrics.DEFAULT_LEVEL,
     val activeHeightMode: KeyboardHeightMode = KeyboardHeightMode.LIFT,

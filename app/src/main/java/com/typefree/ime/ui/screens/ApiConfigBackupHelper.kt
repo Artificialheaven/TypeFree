@@ -97,6 +97,7 @@ object ApiConfigBackupHelper {
         "keycapBadgeMode",
         "predictionEnabled",
         "aiCompletionEnabled",
+        "aiWordPredictionEnabled",
         "inputStatsEnabled",
         "themePreference",
         "appLanguage",
@@ -1071,6 +1072,8 @@ object ApiConfigBackupHelper {
                     ?: existingSettings.predictionEnabled,
                 aiCompletionEnabled = rootObj.optBoolean("aiCompletionEnabled")
                     ?: existingSettings.aiCompletionEnabled,
+                aiWordPredictionEnabled = rootObj.optBoolean("aiWordPredictionEnabled")
+                    ?: existingSettings.aiWordPredictionEnabled,
                 inputStatsEnabled = rootObj.optBoolean("inputStatsEnabled")
                     ?: existingSettings.inputStatsEnabled,
                 themePreference = themePref,

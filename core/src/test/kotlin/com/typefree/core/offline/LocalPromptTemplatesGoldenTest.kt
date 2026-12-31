@@ -136,4 +136,63 @@ class LocalPromptTemplatesGoldenTest {
         assertEquals(expectedSystem, pair.systemPrompt)
         assertEquals(expectedUser, pair.userPrompt)
     }
+
+    @Test
+    fun nextWordPromptGoldenSnapshotAndContextTailCap() {
+        val prefix = "甲".repeat(40)
+        val tail = "乙".repeat(86) + "我今天很"
+        assertEquals(130, (prefix + tail).length)
+
+        val pair = LocalPromptTemplates.buildNextWordPrompt(
+            cursorBeforeContext = prefix + tail,
+            toneHint = "微信口语"
+        )
+
+        val expectedSystem = "TypeFree端侧引擎 | 任务:next_word | 仅输出紧接下文的下一个词，禁复读前文与引号。"
+
+        val expectedUser =
+            "<scene_and_tone>\n目标应用：通用\n风格：微信口语\n</scene_and_tone>\n" +
+                "<cursor_before_context>\n$tail\n</cursor_before_context>\n\n" +
+                "请直接输出紧接上文的下一个词（最多 6 字，不重复前文，不加引号）："
+
+        assertEquals(1, pair.templateVersion)
+        assertEquals(LocalPromptTemplates.NEXT_WORD_MAX_TOKENS, pair.maxTokens)
+        assertEquals(8, pair.maxTokens)
+        assertEquals(expectedSystem, pair.systemPrompt)
+        assertEquals(expectedUser, pair.userPrompt)
+        assertEquals(90, tail.length)
+        assertFalse(pair.userPrompt.contains("甲"))
+        assertFalse(pair.userPrompt.contains("<personal_dictionary>"))
+    }
+
+    @Test
+    fun pinyinWordPromptGoldenSnapshot() {
+        val pair = LocalPromptTemplates.buildPinyinWordPrompt(
+            pinyinInput = "nihao",
+            cursorBeforeContext = "在吗",
+            toneHint = "微信口语"
+        )
+
+        val expectedSystem = "TypeFree端侧引擎 | 任务:pinyin_word | 仅输出该拼音对应的中文词，禁拼音、引号与解释。"
+
+        val expectedUser =
+            "<scene_and_tone>\n目标应用：通用\n风格：微信口语\n</scene_and_tone>\n" +
+                "<pinyin_input>\nnihao\n</pinyin_input>\n" +
+                "<cursor_before_context>\n在吗\n</cursor_before_context>\n\n" +
+                "请直接输出该拼音对应的中文词（最多 6 字，不输出拼音、引号或解释）："
+
+        assertEquals(1, pair.templateVersion)
+        assertEquals(8, pair.maxTokens)
+        assertEquals(expectedSystem, pair.systemPrompt)
+        assertEquals(expectedUser, pair.userPrompt)
+    }
+
+    @Test
+    fun pinyinWordPromptOmitsEmptyContextAndClipsLongPinyin() {
+        val pair = LocalPromptTemplates.buildPinyinWordPrompt(pinyinInput = "a".repeat(70))
+        assertFalse(pair.userPrompt.contains("<cursor_before_context>"))
+        val start = pair.userPrompt.indexOf("<pinyin_input>\n") + "<pinyin_input>\n".length
+        val end = pair.userPrompt.indexOf("\n</pinyin_input>")
+        assertEquals(LocalPromptTemplates.PINYIN_INPUT_MAX_CHARS, end - start)
+    }
 }

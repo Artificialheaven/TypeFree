@@ -3,6 +3,7 @@ package com.typefree.ime.ime.predict
 import com.typefree.ime.data.AppSettings
 import com.typefree.ime.data.DefaultPresets
 import com.typefree.ime.data.ToneStyle
+import com.typefree.ime.ime.ImeLogic
 import com.typefree.ime.ime.ImeUiState
 import com.typefree.ime.ime.KeyboardTabMode
 import com.typefree.ime.ime.flypy.FlypyCandidate
@@ -28,6 +29,13 @@ class PredictionCoordinator(
     val predictionStore: PredictionStore = PredictionStore.inMemory(),
     val staticPredictor: StaticPredictor = StaticPredictor(),
     val aiSentenceCompleter: AiSentenceCompleter = AiSentenceCompleter(scope = scope),
+    val aiWordPredictor: AiWordPredictor = AiWordPredictor(scope = scope),
+    /**
+     * Whether local-SLM word prediction can run right now (installed local model / injected
+     * test predictor). Kept `false` by default so legacy coordinator unit tests and setups
+     * without a local SLM preserve the pure L3 [aiSentenceCompleter] behavior.
+     */
+    private val aiWordPredictionAvailable: () -> Boolean = { false },
     private val idleDismissMs: Long = IDLE_DISMISS_MS,
     private val maxCandidates: Int = DEFAULT_MAX_CANDIDATES
 ) {
@@ -70,8 +78,10 @@ class PredictionCoordinator(
                     if (curr.predictionCandidates.isNotEmpty() ||
                         curr.postCommitEmojiSuggestions.isNotEmpty() ||
                         curr.aiCompletionSuggestion != null ||
+                        curr.aiWordSuggestion != null ||
                         idleDismissJob?.isActive == true ||
-                        aiSentenceCompleter.isPending
+                        aiSentenceCompleter.isPending ||
+                        aiWordPredictor.isPending
                     ) {
                         onPanelSwitched()
                     } else {
@@ -90,6 +100,10 @@ class PredictionCoordinator(
             settingsProvider().manualIncognitoMode
     }
 
+    private fun isWordPredictionBlocked(): Boolean {
+        return effectiveIncognito() || ImeLogic.isPasswordEditorInputType(stateFlow.value.currentInputType)
+    }
+
     fun setIncognitoMode(incognito: Boolean) {
         isIncognitoMode = incognito
         predictionStore.isIncognitoMode = incognito
@@ -97,10 +111,12 @@ class PredictionCoordinator(
             secondLastCommittedWord = null
             lastCommittedWord = null
             aiSentenceCompleter.cancel()
+            aiWordPredictor.cancel()
             stateFlow.update {
                 it.copy(
                     isIncognitoMode = true,
-                    aiCompletionSuggestion = null
+                    aiCompletionSuggestion = null,
+                    aiWordSuggestion = null
                 )
             }
         } else {
@@ -158,6 +174,7 @@ class PredictionCoordinator(
      */
     fun onWordCommitted(committedText: String, isComposing: Boolean = false) {
         aiSentenceCompleter.cancel()
+        aiWordPredictor.cancel()
         cancelIdleTimer()
 
         val trimmed = committedText.trim()
@@ -209,7 +226,8 @@ class PredictionCoordinator(
             stateFlow.update {
                 it.copy(
                     predictionCandidates = emptyList(),
-                    aiCompletionSuggestion = null
+                    aiCompletionSuggestion = null,
+                    aiWordSuggestion = null
                 )
             }
             return
@@ -229,16 +247,48 @@ class PredictionCoordinator(
         stateFlow.update {
             it.copy(
                 predictionCandidates = nextPredictions,
-                aiCompletionSuggestion = null
+                aiCompletionSuggestion = null,
+                aiWordSuggestion = null
             )
         }
 
-        val shouldRunAi = settings.aiCompletionEnabled && !effectiveIncognito() && isValid
-        if (shouldRunAi) {
-            val surrounding = surroundingTextReader(AiSentenceCompleter.MAX_CONTEXT_CHARS)
-            val contextWindow = if (surrounding.isNotBlank()) surrounding else trimmed
-            val uiSnap = stateFlow.value
-            val activeStyle = activeStyleResolver(uiSnap.targetPackage, uiSnap.currentInputType)
+        // Local-SLM word prediction takes precedence when an installed local model is available;
+        // otherwise fall back to the legacy L3 AI sentence completion (cloud or local SLM).
+        val runWordPrediction = settings.aiWordPredictionEnabled &&
+            aiWordPredictionAvailable() &&
+            !isWordPredictionBlocked() &&
+            isValid
+        val runSentenceCompletion = !runWordPrediction &&
+            settings.aiCompletionEnabled &&
+            !effectiveIncognito() &&
+            isValid
+        val surrounding = if (runWordPrediction || runSentenceCompletion) {
+            surroundingTextReader(AiSentenceCompleter.MAX_CONTEXT_CHARS)
+        } else {
+            ""
+        }
+        val contextWindow = if (surrounding.isNotBlank()) surrounding else trimmed
+        val uiSnap = stateFlow.value
+        val activeStyle = activeStyleResolver(uiSnap.targetPackage, uiSnap.currentInputType)
+
+        if (runWordPrediction) {
+            aiWordPredictor.schedule(
+                kind = WordPredictionKind.NEXT_WORD,
+                contextBeforeCursor = contextWindow,
+                settings = settings,
+                activeStyle = activeStyle,
+                targetAppName = uiSnap.targetAppName,
+                isIncognitoMode = false,
+                onResult = { suggestion ->
+                    if (!stateFlow.value.isFlypyComposing) {
+                        stateFlow.update { curr ->
+                            curr.copy(aiCompletionSuggestion = suggestion)
+                        }
+                        restartIdleTimer()
+                    }
+                }
+            )
+        } else if (runSentenceCompletion) {
             aiSentenceCompleter.scheduleCompletion(
                 contextBeforeCursor = contextWindow,
                 settings = settings,
@@ -258,9 +308,62 @@ class PredictionCoordinator(
             )
         }
 
-        if (nextPredictions.isNotEmpty() || shouldRunAi) {
+        if (nextPredictions.isNotEmpty() || runWordPrediction || runSentenceCompletion) {
             restartIdleTimer()
         }
+    }
+
+    /**
+     * Called from [TypingController] after every engine state sync so pinyin current-word
+     * prediction follows the composing code (`ni` -> `你`, `nihao` -> `你好`).
+     * Schedules a local-SLM request when composing a Chinese pinyin word with `>= 2` letters;
+     * otherwise clears any pending/suggested word.
+     */
+    fun onComposingInputChanged(
+        isComposing: Boolean,
+        composingCode: String,
+        preeditDisplay: String
+    ) {
+        val settings = settingsProvider()
+        val uiSnap = stateFlow.value
+        val normalizedCode = AiWordPredictor.normalizePinyinInput(
+            composingCode.ifBlank { preeditDisplay }
+        )
+        val blocked = isWordPredictionBlocked()
+        val enabled = isComposing &&
+            uiSnap.isFlypyChineseMode &&
+            normalizedCode.length >= MIN_PINYIN_CODE_LENGTH &&
+            settings.aiWordPredictionEnabled &&
+            aiWordPredictionAvailable() &&
+            !blocked
+        if (!enabled) {
+            aiWordPredictor.cancel()
+            stateFlow.update {
+                if (it.aiWordSuggestion == null) it else it.copy(aiWordSuggestion = null)
+            }
+            return
+        }
+        val surrounding = surroundingTextReader(AiWordPredictor.MAX_CONTEXT_CHARS)
+        val activeStyle = activeStyleResolver(uiSnap.targetPackage, uiSnap.currentInputType)
+        aiWordPredictor.schedule(
+            kind = WordPredictionKind.PINYIN_WORD,
+            contextBeforeCursor = surrounding,
+            pinyinInput = normalizedCode,
+            settings = settings,
+            activeStyle = activeStyle,
+            targetAppName = uiSnap.targetAppName,
+            isIncognitoMode = false,
+            onResult = { suggestion ->
+                val current = stateFlow.value
+                if (current.isFlypyComposing &&
+                    AiWordPredictor.normalizePinyinInput(
+                        current.flypyComposingCode.ifBlank { current.preeditDisplay }
+                    ) == normalizedCode
+                ) {
+                    stateFlow.update { it.copy(aiWordSuggestion = suggestion) }
+                }
+            }
+        )
     }
 
     /**
@@ -268,6 +371,7 @@ class PredictionCoordinator(
      */
     fun onUserKeyPressed() {
         aiSentenceCompleter.cancel()
+        aiWordPredictor.cancel()
         cancelIdleTimer()
     }
 
@@ -307,6 +411,7 @@ class PredictionCoordinator(
      */
     fun dismissPredictions(resetChain: Boolean = false) {
         aiSentenceCompleter.cancel()
+        aiWordPredictor.cancel()
         cancelIdleTimer()
         if (resetChain) {
             secondLastCommittedWord = null
@@ -316,14 +421,16 @@ class PredictionCoordinator(
             if (
                 it.predictionCandidates.isEmpty() &&
                 it.postCommitEmojiSuggestions.isEmpty() &&
-                it.aiCompletionSuggestion == null
+                it.aiCompletionSuggestion == null &&
+                it.aiWordSuggestion == null
             ) {
                 it
             } else {
                 it.copy(
                     predictionCandidates = emptyList(),
                     postCommitEmojiSuggestions = emptyList(),
-                    aiCompletionSuggestion = null
+                    aiCompletionSuggestion = null,
+                    aiWordSuggestion = null
                 )
             }
         }
@@ -344,15 +451,20 @@ class PredictionCoordinator(
      */
     fun clearTextPredictionsKeepEmojiAndRestartTimer() {
         aiSentenceCompleter.cancel()
+        aiWordPredictor.cancel()
         secondLastCommittedWord = null
         lastCommittedWord = null
         stateFlow.update {
-            if (it.predictionCandidates.isEmpty() && it.aiCompletionSuggestion == null) {
+            if (it.predictionCandidates.isEmpty() &&
+                it.aiCompletionSuggestion == null &&
+                it.aiWordSuggestion == null
+            ) {
                 it
             } else {
                 it.copy(
                     predictionCandidates = emptyList(),
-                    aiCompletionSuggestion = null
+                    aiCompletionSuggestion = null,
+                    aiWordSuggestion = null
                 )
             }
         }
@@ -403,5 +515,6 @@ class PredictionCoordinator(
     companion object {
         const val IDLE_DISMISS_MS: Long = 4_000L
         const val DEFAULT_MAX_CANDIDATES: Int = 8
+        private const val MIN_PINYIN_CODE_LENGTH: Int = 2
     }
 }

@@ -390,6 +390,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                     isFlypyCandidateSheetExpanded = false,
                     predictionCandidates = emptyList(),
                     aiCompletionSuggestion = null,
+                    aiWordSuggestion = null,
                     isNumberLayerActive = false,
                     isNineGridNumberPadActive = false,
                     externalNineGridOverride = null,
@@ -784,6 +785,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
                 isFlypyCandidateSheetExpanded = false,
                 predictionCandidates = emptyList(),
                 aiCompletionSuggestion = null,
+                aiWordSuggestion = null,
                 isNumberLayerActive = false,
                 isNineGridNumberPadActive = false,
                 externalNineGridOverride = null
@@ -1013,6 +1015,7 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
             is ImeUiAction.SelectComposingEmoji -> typingController.selectComposingEmoji(action.glyph)
             is ImeUiAction.SelectPostCommitEmoji -> typingController.selectPostCommitEmoji(action.glyph)
             is ImeUiAction.SelectAiCompletion -> selectAiCompletion(action.text)
+            is ImeUiAction.SelectAiWordSuggestion -> selectAiWordSuggestion(action.text)
             ImeUiAction.DismissPredictions -> dismissPredictions()
             is ImeUiAction.RunEditorShortcut -> typingController.handleEditorShortcutAction(action.action)
             is ImeUiAction.InsertPairedSymbol -> typingController.commitPairedSymbol(action.left, action.right)
@@ -1998,7 +2001,8 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
         _imeState.update {
             it.copy(
                 isIncognitoMode = effectiveIncognito,
-                aiCompletionSuggestion = if (effectiveIncognito) null else it.aiCompletionSuggestion
+                aiCompletionSuggestion = if (effectiveIncognito) null else it.aiCompletionSuggestion,
+                aiWordSuggestion = if (effectiveIncognito) null else it.aiWordSuggestion
             )
         }
         showQuickActionToast(
@@ -2042,6 +2046,10 @@ class TypeFreeInputMethodService : ComposeInputMethodService(), ImeHostCallbacks
 
     private fun selectAiCompletion(@Suppress("UNUSED_PARAMETER") text: String) {
         typingController.selectAiCompletion()
+    }
+
+    private fun selectAiWordSuggestion(@Suppress("UNUSED_PARAMETER") text: String) {
+        typingController.selectAiWordSuggestion(text)
     }
 
     private fun dismissPredictions() {

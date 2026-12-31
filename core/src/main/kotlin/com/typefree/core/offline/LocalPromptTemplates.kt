@@ -18,6 +18,11 @@ object LocalPromptTemplates {
     const val PROMPT_TEMPLATE_VERSION: Int = 1
     const val COMPLETION_MAX_TOKENS: Int = 12
     const val COMPLETION_CONTEXT_MAX_CHARS: Int = 90
+    const val NEXT_WORD_MAX_TOKENS: Int = 8
+    const val NEXT_WORD_CONTEXT_MAX_CHARS: Int = 90
+    const val PINYIN_WORD_MAX_TOKENS: Int = 8
+    const val PINYIN_INPUT_MAX_CHARS: Int = 48
+    const val PINYIN_CONTEXT_MAX_CHARS: Int = 60
     const val MAX_LOCAL_DICT_TERMS: Int = 12
 
     private const val DICTATE_MAX_TOKENS: Int = 256
@@ -25,6 +30,12 @@ object LocalPromptTemplates {
     private const val TRANSLATE_MAX_TOKENS: Int = 256
     private const val HELP_ME_WRITE_MAX_TOKENS: Int = 384
     private const val MAX_HELP_CHAT_CONTEXT_CHARS: Int = 600
+
+    private const val NEXT_WORD_SYSTEM_PROMPT: String =
+        "TypeFree端侧引擎 | 任务:next_word | 仅输出紧接下文的下一个词，禁复读前文与引号。"
+
+    private const val PINYIN_WORD_SYSTEM_PROMPT: String =
+        "TypeFree端侧引擎 | 任务:pinyin_word | 仅输出该拼音对应的中文词，禁拼音、引号与解释。"
 
     private const val DICTATE_SYSTEM_PROMPT: String =
         "TypeFree端侧引擎 | 任务:dictate | 仅输出净写正文，禁回答与前缀。"
@@ -103,6 +114,59 @@ object LocalPromptTemplates {
             systemPrompt = COMPLETION_SYSTEM_PROMPT,
             userPrompt = userPrompt,
             maxTokens = COMPLETION_MAX_TOKENS,
+            templateVersion = PROMPT_TEMPLATE_VERSION
+        )
+    }
+
+    /**
+     * Next-word prediction: given the committed text before the cursor, output only the single
+     * word that most naturally follows it (e.g. "我今天很" -> "开心"). Local SLM only.
+     */
+    fun buildNextWordPrompt(
+        cursorBeforeContext: String,
+        toneHint: String = "",
+        appName: String = "通用"
+    ): LocalPromptPair {
+        val clippedContext = cursorBeforeContext.takeLast(NEXT_WORD_CONTEXT_MAX_CHARS)
+        val cleanTone = toneHint.trim().ifEmpty { "日常简洁 — 自然流畅，贴合聊天或办公习惯。" }
+        val cleanApp = appName.trim().ifEmpty { "通用" }
+        val userPrompt =
+            "<scene_and_tone>\n目标应用：$cleanApp\n风格：$cleanTone\n</scene_and_tone>\n" +
+                "<cursor_before_context>\n$clippedContext\n</cursor_before_context>\n\n" +
+                "请直接输出紧接上文的下一个词（最多 6 字，不重复前文，不加引号）："
+        return LocalPromptPair(
+            systemPrompt = NEXT_WORD_SYSTEM_PROMPT,
+            userPrompt = userPrompt,
+            maxTokens = NEXT_WORD_MAX_TOKENS,
+            templateVersion = PROMPT_TEMPLATE_VERSION
+        )
+    }
+
+    /**
+     * Pinyin current-word prediction: convert the pinyin being composed (e.g. "nihao")
+     * into the Chinese word the user is most likely typing (e.g. "你好"). Local SLM only.
+     */
+    fun buildPinyinWordPrompt(
+        pinyinInput: String,
+        cursorBeforeContext: String = "",
+        toneHint: String = "",
+        appName: String = "通用"
+    ): LocalPromptPair {
+        val clippedPinyin = pinyinInput.trim().takeLast(PINYIN_INPUT_MAX_CHARS)
+        val cleanTone = toneHint.trim().ifEmpty { "日常简洁 — 自然流畅，贴合聊天或办公习惯。" }
+        val cleanApp = appName.trim().ifEmpty { "通用" }
+        val sb = StringBuilder()
+        sb.append("<scene_and_tone>\n目标应用：").append(cleanApp).append("\n风格：").append(cleanTone).append("\n</scene_and_tone>\n")
+        sb.append("<pinyin_input>\n").append(clippedPinyin).append("\n</pinyin_input>\n")
+        val clippedContext = cursorBeforeContext.trim().takeLast(PINYIN_CONTEXT_MAX_CHARS)
+        if (clippedContext.isNotEmpty()) {
+            sb.append("<cursor_before_context>\n").append(clippedContext).append("\n</cursor_before_context>\n")
+        }
+        sb.append("\n请直接输出该拼音对应的中文词（最多 6 字，不输出拼音、引号或解释）：")
+        return LocalPromptPair(
+            systemPrompt = PINYIN_WORD_SYSTEM_PROMPT,
+            userPrompt = sb.toString(),
+            maxTokens = PINYIN_WORD_MAX_TOKENS,
             templateVersion = PROMPT_TEMPLATE_VERSION
         )
     }

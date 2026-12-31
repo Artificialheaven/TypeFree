@@ -383,6 +383,11 @@ class AppRepository(
             } else {
                 false
             }
+            val resolvedAiWordPredictionEnabled = if (raw.contains("\"aiWordPredictionEnabled\"")) {
+                parsed.aiWordPredictionEnabled
+            } else {
+                true
+            }
             val resolvedManualIncognitoMode = if (raw.contains("\"manualIncognitoMode\"")) {
                 parsed.manualIncognitoMode
             } else {
@@ -567,6 +572,7 @@ class AppRepository(
                 keycapBadgeMode = parsed.keycapBadgeMode ?: KeycapBadgeMode.SWIPE_UP,
                 predictionEnabled = resolvedPredictionEnabled,
                 aiCompletionEnabled = resolvedAiCompletionEnabled,
+                aiWordPredictionEnabled = resolvedAiWordPredictionEnabled,
                 manualIncognitoMode = resolvedManualIncognitoMode,
                 inputStatsEnabled = resolvedInputStatsEnabled,
                 onboardingCompleted = if (raw.contains("\"onboardingCompleted\"")) {

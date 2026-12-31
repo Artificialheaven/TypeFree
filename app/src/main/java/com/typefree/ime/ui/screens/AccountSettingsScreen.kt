@@ -1159,6 +1159,21 @@ private fun AppearanceAndPreferencesPane(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
 
                 PreferenceSwitchRow(
+                    title = tr("本地词联想", "Local Word Prediction", "本地詞聯想"),
+                    subtitle = tr(
+                        "输入拼音联想当前词（ni hao → 你好），停顿时补出下一个词（我今天很 → 开心）；仅使用本机小模型，密码框与无痕模式不触发",
+                        "Suggests the current word from pinyin (ni hao → 你好) and the next word when you pause (我今天很 → 开心); on-device SLM only, never triggers in passwords or Incognito",
+                        "輸入拼音聯想目前詞（ni hao → 你好），停頓時補出下一個詞（我今天很 → 開心）；僅使用本機小模型，密碼框與無痕模式不觸發"
+                    ),
+                    checked = settings.aiWordPredictionEnabled,
+                    onCheckedChange = { enabled ->
+                        repository.updateSettings { it.copy(aiWordPredictionEnabled = enabled) }
+                    }
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+
+                PreferenceSwitchRow(
                     title = tr("按键按下气泡放大预览", "Keypress Popup Preview", "按鍵按下氣泡放大預覽"),
                     subtitle = tr(
                         "按下字母或符号键时在键帽上方浮现放大预览气泡",
