@@ -1,6 +1,5 @@
 package com.typefree.ime.ime.predict
 
-import android.os.ParcelFileDescriptor
 import android.text.InputType
 import android.view.inputmethod.InputConnection
 import com.typefree.core.offline.LocalModelSlot
@@ -18,11 +17,14 @@ import com.typefree.ime.ime.ImeUiState
 import com.typefree.ime.ime.KeyboardTabMode
 import com.typefree.ime.ime.TypingController
 import com.typefree.ime.ime.UndoSnapshot
+import com.typefree.ime.ime.engine.EngineResult
+import com.typefree.ime.ime.engine.EngineState
 import com.typefree.ime.ime.engine.FlypyInputEngine
+import com.typefree.ime.ime.engine.InputEngine
+import com.typefree.ime.ime.engine.KeyInput
 import com.typefree.ime.ime.flypy.FlypyDictionary
 import com.typefree.ime.ime.flypy.FlypyEngine
 import com.typefree.ime.localai.GenRequest
-import com.typefree.ime.localai.IAsrCallback
 import com.typefree.ime.localai.ILocalAiService
 import com.typefree.ime.localai.ITokenCallback
 import com.typefree.ime.localai.LocalAiServiceClient
@@ -476,7 +478,7 @@ class AiWordPredictionTest {
             val host = FakeImeHost(
                 scope = scope,
                 currentSettings = AppSettings(
-                    inputScheme = InputScheme.FLYPY_TABLE,
+                    inputScheme = InputScheme.RIME_PINYIN,
                     predictionEnabled = true,
                     aiWordPredictionEnabled = true,
                     aiCompletionEnabled = false
@@ -492,14 +494,27 @@ class AiWordPredictionTest {
                     }
                 }
             )
+            val fakeRime = FakePinyinInputEngine()
             val controller = TypingController(
                 host = host,
                 flypyInputEngine = FlypyInputEngine(FlypyEngine(buildSampleFlypyDictionary())),
                 predictionStore = PredictionStore.inMemory(),
                 staticPredictor = StaticPredictor(),
                 aiWordPredictorOverride = predictor,
-                predictionIdleDismissMs = 60_000L
+                predictionIdleDismissMs = 60_000L,
+                settingsOverride = {
+                    AppSettings(
+                        inputScheme = InputScheme.RIME_PINYIN,
+                        predictionEnabled = true,
+                        aiWordPredictionEnabled = true,
+                        aiCompletionEnabled = false
+                    )
+                }
             )
+            // Standard flavor types full pinyin through Rime; wire a fake full-pinyin engine
+            // so "nihao" stays composing beyond Flypy's 4-code limit.
+            controller.rimeInputEngine = fakeRime
+            controller.isRimeReady = true
 
             // Compose "nihao": no dictionary hit, preview candidate only; AI pinyin chip appears
             for (ch in "nihao") {
@@ -541,6 +556,31 @@ class AiWordPredictionTest {
             ByteArrayInputStream(mainTsv.toByteArray(Charsets.UTF_8)),
             ByteArrayInputStream(dzTsv.toByteArray(Charsets.UTF_8))
         )
+    }
+
+    private class FakePinyinInputEngine : InputEngine {
+        private val stateFlow = MutableStateFlow(EngineState())
+        override val state: StateFlow<EngineState> get() = stateFlow
+
+        override fun onKey(key: KeyInput): EngineResult {
+            if (key is KeyInput.CharKey) {
+                val code = stateFlow.value.rawCode + key.char
+                stateFlow.value = EngineState(
+                    preedit = code,
+                    rawCode = code,
+                    isComposing = code.isNotEmpty()
+                )
+                return EngineResult.Consumed
+            }
+            return EngineResult.PassThrough
+        }
+
+        override fun select(index: Int): EngineResult = EngineResult.PassThrough
+        override fun clear() {
+            stateFlow.value = EngineState()
+        }
+
+        override fun flush(): String = ""
     }
 
     private class CapturingLocalAiService : ILocalAiService.Default() {
